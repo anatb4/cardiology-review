@@ -1,0 +1,11 @@
+{
+  // Cloudflare Workers static site. Cloudflare runs the build command, then serves ./public.
+  "name": "cardiology-review",
+  "compatibility_date": "2026-11-01",
+  "build": { "command": "node news-src/build.js" },
+  "assets": {
+    "directory": "./public",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

@@ -1,0 +1,212 @@
+#!/usr/bin/env node
+// Rebuilds public/ from news-src/data/*.json. No dependencies. Run: node news-src/build.js
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { illustration } = require('./lib/illus');
+
+const SRC = __dirname;
+const ROOT = path.join(SRC, '..');
+const OUT = path.join(ROOT, 'public');
+const NEWS = path.join(OUT, 'news');
+
+const read = (f) => JSON.parse(fs.readFileSync(path.join(SRC, 'data', f), 'utf8'));
+const site = read('site.json');
+const issue = read('issue.json');
+const archive = read('archive.json');
+const experts = read('experts.json');
+const BASE = (site.baseUrl || '').replace(/\/$/, '');
+const ORDER = Object.keys(site.topics);
+
+// ---------- helpers ----------
+const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function slugHash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+const pid = (p) => (p.pm ? 'pmid-' + p.pm : 'u-' + slugHash(p.url || p.t));
+const href = (p) => '/news/p/' + pid(p) + '/';
+const abs = (u) => (BASE ? BASE + u : u);
+const topic = (f) => site.topics[f] || { label: f, color: '#1f4e79' };
+const plain = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : s; };
+function validate(p, where) {
+  const miss = ['f', 't', 'j', 'iso', 'd'].filter((k) => !p[k]);
+  if (!p.pm && !p.url) miss.push('pm or url');
+  if (!site.topics[p.f]) miss.push('known topic key (got "' + p.f + '")');
+  if (miss.length) throw new Error(where + ': paper "' + (p.t || '?') + '" is missing ' + miss.join(', '));
+}
+issue.papers.forEach((p) => validate(p, 'issue.json'));
+archive.forEach((is) => is.papers.forEach((p) => validate(p, 'archive.json issue ' + is.no)));
+
+function whoLine(p) {
+  if (!p.who) return '';
+  return `<div class="who">${p.f === 'guide' ? 'Issued by' : 'Tracked experts'}: <b>${esc(p.who)}</b></div>`;
+}
+function linkRow(p) {
+  const a = [];
+  if (p.pm) a.push(`<a href="https://pubmed.ncbi.nlm.nih.gov/${esc(p.pm)}/" rel="noopener">PubMed<span class="sr"> – ${esc(plain(p.t, 60))}</span></a>`);
+  if (p.doi) a.push(`<a href="https://doi.org/${esc(p.doi)}" rel="noopener">DOI<span class="sr"> – ${esc(plain(p.t, 60))}</span></a>`);
+  if (p.url) a.push(`<a href="${esc(p.url)}" rel="noopener">${esc(p.linkLabel || 'Source')}</a>`);
+  a.push(`<button type="button" data-copy="${href(p)}">Copy link<span class="sr"> to ${esc(plain(p.t, 60))}</span></button>`);
+  return `<div class="links">${a.join('')}</div>`;
+}
+function summary(p) {
+  if (p.ab === false || !p.s) return '<p class="sum none">Title only – no abstract available.</p>';
+  return `<p class="sum">${esc(p.s)}</p>`;
+}
+const tagLine = (p) => `<span class="tag" style="--tc:${topic(p.f).color}">${esc(topic(p.f).label)}</span>`;
+const srcLine = (p) => `<div class="src">${esc(p.j)} · <time datetime="${esc(p.iso)}">${esc(p.d)}</time>${p.pick ? ' · Editor’s pick' : ''}</div>`;
+const ill = (p) => illustration(p.f, p.doi || p.pm || p.url || p.t, 'Illustration: ' + topic(p.f).label);
+
+function card(p) {
+  return `<article class="card" data-id="${pid(p)}" data-f="${esc(p.f)}">
+${ill(p)}
+<div class="body"><div class="rank" aria-hidden="true">${p.rank}</div>${tagLine(p)}
+<h3><a href="${href(p)}" style="color:inherit;text-decoration:none">${esc(p.t)}</a></h3>
+${srcLine(p)}${whoLine(p)}${summary(p)}${linkRow(p)}</div></article>`;
+}
+function item(p) {
+  return `<li class="item" data-id="${pid(p)}" data-f="${esc(p.f)}">${ill(p)}
+<div class="body">${tagLine(p)}<h3><a href="${href(p)}" style="color:inherit;text-decoration:none">${esc(p.t)}</a></h3>
+${srcLine(p)}${whoLine(p)}${summary(p)}${linkRow(p)}</div></li>`;
+}
+const byTopic = (papers) => {
+  const g = {};
+  papers.forEach((p) => (g[p.f] = g[p.f] || []).push(p));
+  Object.values(g).forEach((a) => a.sort((x, y) => (y.iso || '').localeCompare(x.iso || '')));
+  return g;
+};
+
+// ---------- page chrome ----------
+function head(o) {
+  return `<!DOCTYPE html><html lang="en" data-phase="day"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(o.title)}</title>
+<meta name="description" content="${esc(o.desc)}">
+<meta property="og:type" content="${o.type || 'website'}"><meta property="og:title" content="${esc(o.title)}">
+<meta property="og:description" content="${esc(o.desc)}"><meta property="og:site_name" content="${esc(site.title)}">
+${BASE ? `<meta property="og:url" content="${esc(abs(o.path))}"><link rel="canonical" href="${esc(abs(o.path))}">` : ''}
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="${esc(o.title)}"><meta name="twitter:description" content="${esc(o.desc)}">
+<meta name="theme-color" content="#b4233c">
+<link rel="stylesheet" href="/news/assets/style.css">
+<script>window.SITE=${JSON.stringify({ lat: site.lat, lon: site.lon, city: site.city })}</script>
+</head><body><a class="skip" href="#main">Skip to content</a>`;
+}
+function masthead(sub) {
+  return `<header class="mast"><div class="wrap">
+<div class="kicker">${esc(site.org)}</div>
+<${sub ? 'div class="serif" style="font-size:28px;margin:6px 0 2px"' : 'h1'}><a href="/news/" style="color:inherit;text-decoration:none">${esc(site.title)}</a></${sub ? 'div' : 'h1'}>
+<div class="meta"><span class="issue">Issue ${esc(issue.no)}</span><span>${esc(issue.range)}</span><span>${issue.papers.length} items</span><span class="phase" id="phase"></span></div>
+<div class="rule"></div></div></header>`;
+}
+function footer() {
+  const ex = experts.map((g) => `<div><b>${esc(g.group)}:</b> ${esc(g.names.join(', '))}</div>`).join('');
+  return `<footer><div class="wrap">
+<h2>Tracked experts</h2><div class="experts">${ex}</div>
+<p>Papers are found in PubMed by author and checked by affiliation and topic; namesakes are filtered out. Only clinical papers published in the issue week are included. Summaries are written only from the PubMed abstract.</p>
+<p class="credit">Curated by ${esc(site.curator)}</p>
+</div></footer><script src="/news/assets/app.js" defer></script></body></html>`;
+}
+
+// ---------- forms ----------
+function forms() {
+  const code = (site.formsubmit || '').trim();
+  const action = code ? `https://formsubmit.co/${encodeURIComponent(code)}` : '';
+  const next = (k) => (BASE ? `<input type="hidden" name="_next" value="${esc(abs('/news/?thanks=' + k))}">` : '');
+  const common = `<input type="hidden" name="_template" value="table"><input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" aria-hidden="true">`;
+  const off = code ? '' : '<p class="notice">This form will open soon.</p>';
+  return `<section aria-labelledby="h-forms"><h2 id="h-forms" class="sr">Newsletter and suggestions</h2>
+<p id="thanks" class="notice" tabindex="-1" hidden></p>
+<div class="forms">
+<div class="box"><h2>Get the weekly email</h2><p>One email every Sunday morning with the new issue. New subscribers are approved by the editor.</p>${off}
+<form method="POST" ${action ? `action="${action}"` : ''}>
+<label for="sub-email">Email address</label><input id="sub-email" type="email" name="email" required autocomplete="email" ${code ? '' : 'disabled'}>
+<input type="hidden" name="_subject" value="${esc(site.subscribeSubject)}">${common}${next('subscribe')}
+<button class="btn" type="submit" ${code ? '' : 'disabled'}>Subscribe</button></form></div>
+<div class="box"><h2>Suggest a paper</h2><p>Know a paper the department should read? Send it to the editor.</p>
+<button class="btn ghost" type="button" data-open="suggest" aria-expanded="false" aria-controls="suggest">Suggest a paper</button>
+<form id="suggest" method="POST" ${action ? `action="${action}"` : ''} hidden>${off}
+<label for="sg-link">PubMed / DOI link or title</label><input id="sg-link" type="text" name="paper" required ${code ? '' : 'disabled'}>
+<label for="sg-why">Why it matters (optional)</label><textarea id="sg-why" name="why" rows="3" ${code ? '' : 'disabled'}></textarea>
+<label for="sg-email">Your email (optional)</label><input id="sg-email" type="email" name="email" autocomplete="email" ${code ? '' : 'disabled'}>
+<input type="hidden" name="_subject" value="${esc(site.suggestSubject)}">${common}${next('suggest')}
+<button class="btn" type="submit" ${code ? '' : 'disabled'}>Send suggestion</button></form></div>
+</div></section>`;
+}
+
+// ---------- index ----------
+function indexPage() {
+  const papers = issue.papers;
+  const five = papers.filter((p) => p.rank).sort((a, b) => a.rank - b.rank).slice(0, 5);
+  const g = byTopic(papers.filter((p) => !five.includes(p)));
+  const chips = `<button class="chip" type="button" data-f="all" aria-pressed="true">All</button>` +
+    ORDER.map((k) => `<button class="chip" type="button" data-f="${k}" aria-pressed="false" style="--tc:${site.topics[k].color}"><span class="dot" aria-hidden="true"></span>${esc(site.topics[k].label)}</button>`).join('');
+  const sections = ORDER.map((k) => {
+    const list = g[k] || [];
+    const t = site.topics[k];
+    return `<details class="topic" style="--tc:${t.color}" ${list.length ? 'open' : ''}><summary><span>${esc(t.label)}<span class="n">${list.length}</span></span></summary>
+${list.length ? `<ul class="items">${list.map(item).join('')}</ul>` : '<p class="empty" style="padding:0 16px 16px">No papers this week.</p>'}</details>`;
+  }).join('');
+
+  const year = (issue.from || '').slice(0, 4);
+  const all = [issue].concat(archive);
+  const defining = [];
+  all.forEach((is) => is.papers.forEach((p) => { if ((p.iso || '').startsWith(year) && (p.year || p.rank === 1 || p.rank === 2)) defining.push({ p, no: is.no }); }));
+  const yearHtml = defining.length ? `<ul class="year">${defining.map(({ p, no }) =>
+    `<li><a class="t" href="${href(p)}">${esc(p.t)}</a><div class="src">${esc(p.j)} · ${esc(p.d)} · Issue ${esc(no)} · ${esc(topic(p.f).label)}</div></li>`).join('')}</ul>` : '<p class="empty">Builds up as issues are published.</p>';
+
+  const arch = archive.length ? archive.map((is) => `<details class="archive"><summary>Issue ${esc(is.no)} · ${esc(is.range)} · ${is.papers.length} items</summary><ul class="items" style="padding:0">${is.papers.map(item).join('')}</ul></details>`).join('')
+    : '<p class="empty">Past issues will appear here.</p>';
+
+  return head({ title: `${site.title} – Issue ${issue.no}, ${issue.range}`, desc: `${site.tagline}. Issue ${issue.no}: ${issue.range}, ${papers.length} papers and guidelines.`, path: '/news/' }) +
+    masthead(false) + `<main id="main" class="wrap">
+<section aria-labelledby="h-five" class="five-wrap"><div class="sec-h"><h2 id="h-five">Five to read this week</h2></div>
+<div class="five">${five.map(card).join('')}</div></section>
+<section aria-labelledby="h-week"><div class="sec-h"><h2 id="h-week">The rest of the week, by topic</h2></div>
+<div class="tools"><label class="sr" for="q">Search all issues</label>
+<input id="q" class="search" type="search" placeholder="Search titles, journals, experts, summaries…" data-index="/news/search-index.json" autocomplete="off">
+<div class="chips" role="group" aria-label="Filter by topic">${chips}</div><div class="count" id="count" aria-live="polite"></div></div>
+<div style="margin-top:16px">${sections}</div></section>
+<section aria-labelledby="h-year"><div class="sec-h"><h2 id="h-year">Papers that define ${esc(year)}</h2><span class="note">Top picks from each issue</span></div>${yearHtml}</section>
+<section aria-labelledby="h-arch"><div class="sec-h"><h2 id="h-arch">Archive</h2></div>${arch}</section>
+${forms()}
+</main>` + footer();
+}
+
+// ---------- single paper page ----------
+function paperPage(p, no) {
+  const desc = plain(p.s || `${p.j}, ${p.d}.`, 200);
+  return head({ title: `${p.t} – ${site.title}`, desc, path: href(p), type: 'article' }) + masthead(true) +
+    `<main id="main" class="wrap"><article class="paper" data-id="${pid(p)}">${ill(p)}
+${tagLine(p)}<h1>${esc(p.t)}</h1>${srcLine(p)}${whoLine(p)}${summary(p)}${linkRow(p)}
+<p class="src" style="margin-top:22px">From issue ${esc(no)} of ${esc(site.title)}. <a href="/news/">See the full issue →</a></p></article></main>` + footer();
+}
+
+// ---------- write ----------
+fs.rmSync(OUT, { recursive: true, force: true });
+fs.mkdirSync(path.join(NEWS, 'assets'), { recursive: true });
+const w = (rel, s) => { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
+fs.copyFileSync(path.join(SRC, 'assets', 'style.css'), path.join(NEWS, 'assets', 'style.css'));
+fs.copyFileSync(path.join(SRC, 'assets', 'app.js'), path.join(NEWS, 'assets', 'app.js'));
+
+w('news/index.html', indexPage());
+const allIssues = [issue].concat(archive);
+const flat = [];
+allIssues.forEach((is) => is.papers.forEach((p) => flat.push(Object.assign({ id: pid(p), issue: is.no, link: href(p) }, p))));
+const seen = new Set();
+flat.forEach((p) => { if (seen.has(p.id)) return; seen.add(p.id); w('news' + p.link.replace('/news', '') + 'index.html', paperPage(p, p.issue)); });
+
+w('news/papers.json', JSON.stringify({ site: site.title, current: issue.no, papers: flat }, null, 1));
+w('news/search-index.json', JSON.stringify(flat.map((p) => ({ id: p.id, x: [p.t, p.j, p.who, p.s, topic(p.f).label, p.pm, p.doi].join(' ').toLowerCase() }))));
+
+const urls = ['/news/'].concat([...seen].map((id) => '/news/p/' + id + '/'));
+if (BASE) {
+  w('news/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${esc(abs(u))}</loc></url>`).join('\n')}\n</urlset>\n`);
+  w('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${abs('/news/sitemap.xml')}\n`);
+} else {
+  w('robots.txt', 'User-agent: *\nAllow: /\n');
+  console.warn('note: site.json baseUrl is empty – sitemap.xml skipped (set baseUrl to the live address).');
+}
+w('news/llms.txt', `# ${site.title}\n\n> ${site.tagline}. ${site.org}. Curated by ${site.curator}.\n\nCurrent issue: ${issue.no} (${issue.range}). Machine-readable data: ${abs('/news/papers.json')}\n\n## Issue ${issue.no}\n` +
+  issue.papers.map((p) => `- [${p.t}](${abs(href(p))}): ${p.j}, ${p.d}. ${p.s || 'Title only.'}`).join('\n') + '\n');
+w('index.html', `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${esc(site.title)}</title><meta http-equiv="refresh" content="0; url=/news/"><link rel="canonical" href="${esc(abs('/news/'))}"></head><body><a href="/news/">${esc(site.title)}</a></body></html>`);
+w('404.html', head({ title: 'Not found – ' + site.title, desc: site.tagline, path: '/404' }) + masthead(true) + `<main id="main" class="wrap"><p style="margin:40px 0">This page does not exist. <a href="/news/">Go to the current issue →</a></p></main>` + footer());
+
+console.log(`built issue ${issue.no}: ${issue.papers.length} papers, ${archive.length} archived issues, ${seen.size} paper pages → public/`);

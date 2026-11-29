@@ -1,0 +1,68 @@
+# Cardiology Literature Review – website
+
+Static site for the weekly Cardiology Literature Review (Leviev Heart Center, Sheba Medical Center).
+Cloudflare Workers deploys it on every push to `main`: it runs `node news-src/build.js`
+(see `wrangler.jsonc`) and serves `public/`. The site lives under `/news/`; `/` redirects there.
+
+**Only edit the JSON files in `news-src/data/`. Never edit code or `public/` for a weekly update.**
+
+## Files
+
+| File | What it is |
+|---|---|
+| `data/issue.json` | The current issue `{no, range, from, to, papers[]}` |
+| `data/archive.json` | Earlier issues, newest first (same shape as `issue.json`) |
+| `data/experts.json` | Tracked experts by subfield `[{group, names[]}]` (footer) |
+| `data/site.json` | Title, curator, city/coordinates for the day-night palette, `baseUrl`, `formsubmit` code, form subjects, topic keys + colours |
+| `build.js` | Rebuilds `public/` (index, one page per paper at `/news/p/pmid-<PMID>/`, `papers.json`, `search-index.json`, `sitemap.xml`, `llms.txt`) |
+| `sync.sh` | Same as `node news-src/build.js` |
+| `pending.mjs` | Lists papers with `mailed:false`; `--mark` sets them to `true` |
+| `lib/illus.js` | Generated illustrations (picked by DOI) |
+| `assets/` | `style.css`, `app.js` (palette by sunrise/sunset, filters, search, copy-link, forms) |
+
+## Paper object
+
+```json
+{
+  "f": "hf",                      // topic key: guide, gen, interv, ep, hf, img, prev, rehab
+  "t": "Full English title",
+  "j": "JACC Heart Fail",         // journal (ISO abbreviation)
+  "iso": "2026-11-24",            // publication date (YYYY-MM-DD, or YYYY-MM if no day)
+  "d": "24 Nov",                  // short display date
+  "who": "Solomon SD (middle)",   // tracked experts + author position; for guidelines: the issuing body
+  "s": "1–3 sentences written ONLY from the abstract.",
+  "pm": "43083514",               // PMID (omit only if the item has no PMID)
+  "doi": "10.1016/j.jchf.2026.103508",
+  "rank": 4,                      // optional 1–5 → "Five to read this week"
+  "ab": false,                    // optional: no abstract → shows "Title only"
+  "pick": true, "mailed": false,  // optional: hand-added editor's pick not yet emailed
+  "year": true                    // optional: pin to "Papers that define the year"
+}
+```
+
+Items with no PMID (e.g. a guideline on a society website): omit `pm`, add `"url"` and `"linkLabel"` (e.g. `"ESC guideline"`).
+"Papers that define the year" shows every paper of the current year with `rank` 1 or 2, or `year: true`.
+
+## Weekly update (every Sunday, after the email digest is prepared)
+
+1. Read `data/issue.json` and `data/archive.json`.
+2. Move the current issue to the **front** of `archive.json` (`archive.unshift(currentIssue)`).
+3. Write the new `issue.json`: `no` = previous `no` + 1; `from`/`to` = the 7-day window (YYYY-MM-DD);
+   `range` like `"29 Nov – 5 Dec 2026"`; `papers` = exactly the papers in this week's email
+   (same inclusion rules: clinical topics only, publication date inside the window, namesakes removed,
+   summaries only from abstracts). Give 5 papers `rank` 1–5.
+4. Run `node news-src/pending.mjs` and include any `mailed:false` picks in the email; after the email
+   is sent run `node news-src/pending.mjs --mark`.
+5. Run `node news-src/build.js` – it must finish with `built issue N` and no error
+   (it validates every paper and stops on a missing field or unknown topic key).
+6. Commit only `news-src/data/*.json` to `main` with message `Issue N: <range>`. Cloudflare rebuilds and deploys.
+7. Check the live page shows the new issue number.
+
+## One-time settings (data/site.json)
+
+- `baseUrl`: the live address, e.g. `https://cardiology-review.<account>.workers.dev` (no trailing slash).
+  Needed for the sitemap, canonical links and the form "thank you" redirect.
+- `formsubmit`: the hashed FormSubmit form code (never an email address). While empty, the forms show
+  "This form will open soon" and are disabled.
+- Form subjects: `Cardiology Literature Review – subscribe` (must match what the weekly email task
+  searches for in Gmail) and `Cardiology Literature Review – paper suggestion`.

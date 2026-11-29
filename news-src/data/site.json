@@ -1,0 +1,24 @@
+{
+  "title": "Cardiology Literature Review",
+  "tagline": "New papers by leading cardiology experts, every week",
+  "org": "Leviev Heart Center · Sheba Medical Center",
+  "curator": "Dr. Anat Berkovitch, Deputy Director, Division of Cardiology, The Heart & Vascular Center, Chaim Sheba Medical Center",
+  "city": "Ramat Gan, Israel",
+  "lat": 32.0684,
+  "lon": 34.8248,
+  "timezone": "Asia/Jerusalem",
+  "baseUrl": "",
+  "formsubmit": "",
+  "subscribeSubject": "Cardiology Literature Review – subscribe",
+  "suggestSubject": "Cardiology Literature Review – paper suggestion",
+  "topics": {
+    "guide":  {"label": "Guidelines & statements", "color": "#b4233c"},
+    "gen":    {"label": "General cardiology & trials", "color": "#1f4e79"},
+    "interv": {"label": "Interventional & structural", "color": "#b14f14"},
+    "ep":     {"label": "Electrophysiology & devices", "color": "#6b3fa0"},
+    "hf":     {"label": "Heart failure, transplant & MCS", "color": "#a61e4d"},
+    "img":    {"label": "Imaging", "color": "#0b6e7c"},
+    "prev":   {"label": "Prevention & lipids", "color": "#2b7a3d"},
+    "rehab":  {"label": "Cardiac rehabilitation", "color": "#7a5f12"}
+  }
+}

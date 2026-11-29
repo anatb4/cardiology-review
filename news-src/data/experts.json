@@ -1,0 +1,10 @@
+[
+ {"group": "General/trials", "names": ["Braunwald E", "Yusuf S", "Fuster V", "Califf RM", "Bhatt DL", "Sabatine MS", "Cannon CP", "Giugliano RP"]},
+ {"group": "Interventional/structural", "names": ["Stone GW", "Leon MB", "Mehran R", "Serruys PW", "Windecker S", "Dangas GD", "Généreux P", "Mack MJ", "Thourani VH", "Valgimigli M", "Kastrati A", "Byrne RA", "Kereiakes DJ", "Popma JJ", "Reardon MJ", "Webb JG"]},
+ {"group": "Electrophysiology", "names": ["Calkins H", "Hindricks G", "Kuck KH", "Kirchhof P", "Lip GYH", "Marrouche NF", "Packer DL", "Haïssaguerre M", "Jaïs P", "Camm AJ", "Healey JS", "Piccini JP", "Natale A", "Reddy VY", "Verma A"]},
+ {"group": "Heart failure", "names": ["McMurray JJV", "Solomon SD", "Zannad F", "Anker SD", "Fonarow GC", "Lam CSP", "Felker GM", "Pitt B", "Metra M", "Ponikowski P", "Mebazaa A", "Packer M", "Butler J", "Greene SJ"]},
+ {"group": "Prevention/lipids", "names": ["Ridker PM", "Libby P", "Ray KK", "Nissen SE", "Lloyd-Jones DM", "Blaha MJ", "Blumenthal RS", "Mach F", "Catapano AL", "Grundy SM", "Khera AV", "Kathiresan S"]},
+ {"group": "Imaging", "names": ["Lang RM", "Nagueh SF", "Pellikka PA", "Marwick TH", "Badano LP", "Lancellotti P", "Kwong RY", "Dweck MR", "Kramer CM", "Schulz-Menger J", "Achenbach S", "Blankstein R", "Leipsic J", "Di Carli MF", "Dorbala S", "Min JK", "Berman DS", "Shaw LJ"]},
+ {"group": "Rehab/sports", "names": ["Ades PA", "Forman DE", "Pelliccia A", "Kaminsky LA", "Arena R", "Taylor RS", "Thomas RJ"]},
+ {"group": "Cardio-oncology", "names": ["Lenihan DJ", "Moslehi JJ", "Lyon AR"]}
+]
