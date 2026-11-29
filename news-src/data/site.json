@@ -7,7 +7,7 @@
   "lat": 32.0684,
   "lon": 34.8248,
   "timezone": "Asia/Jerusalem",
-  "baseUrl": "",
+  "baseUrl": "https://cardiology-review.anat-berko.workers.dev",
   "formsubmit": "",
   "subscribeSubject": "Cardiology Literature Review – subscribe",
   "suggestSubject": "Cardiology Literature Review – paper suggestion",
