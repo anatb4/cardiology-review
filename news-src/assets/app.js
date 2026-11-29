@@ -60,6 +60,8 @@
 
   // ---- Topic chips + search ----
   var chips = document.querySelectorAll('.chip[data-f]');
+  var tchips = document.querySelectorAll('.chip[data-t]');
+  var activeT = 'all';
   var search = document.getElementById('q');
   var items = document.querySelectorAll('[data-id][data-f]');
   var topics = document.querySelectorAll('details.topic');
@@ -71,7 +73,8 @@
     items.forEach(function (it) {
       var okF = active === 'all' || it.getAttribute('data-f') === active;
       var okQ = !hits || hits.has(it.getAttribute('data-id'));
-      it.hidden = !(okF && okQ);
+      var okT = activeT === 'all' || it.getAttribute('data-t') === activeT;
+      it.hidden = !(okF && okQ && okT);
       if (!it.hidden && !it.closest('.archive')) shown++;
     });
     topics.forEach(function (t) {
@@ -80,12 +83,19 @@
       if (hits && any) t.open = true;
     });
     document.querySelectorAll('details.archive').forEach(function (a) { if (hits && a.querySelector('[data-id]:not([hidden])')) a.open = true; });
-    if (count) count.textContent = (active === 'all' && !hits) ? '' : shown + ' paper' + (shown === 1 ? '' : 's') + ' this week match';
+    if (count) count.textContent = (active === 'all' && activeT === 'all' && !hits) ? '' : shown + ' paper' + (shown === 1 ? '' : 's') + ' this week match';
   }
   chips.forEach(function (c) {
     c.addEventListener('click', function () {
       active = c.getAttribute('data-f');
       chips.forEach(function (o) { o.setAttribute('aria-pressed', o === c ? 'true' : 'false'); });
+      apply();
+    });
+  });
+  tchips.forEach(function (c) {
+    c.addEventListener('click', function () {
+      activeT = c.getAttribute('data-t');
+      tchips.forEach(function (o) { o.setAttribute('aria-pressed', o === c ? 'true' : 'false'); });
       apply();
     });
   });

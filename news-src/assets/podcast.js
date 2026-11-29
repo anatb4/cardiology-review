@@ -15,6 +15,8 @@ function init() {
   const bar = $('#pod-bar');
   const count = $('#pod-count'), barCount = $('#pod-bar-count');
   const createBtn = $('#pod-create'), clearBtn = $('#pod-clear');
+  const listCopy = $('#list-copy'), listOpen = $('#list-open');
+  let listUrl = '';
   const status = $('#pod-status'), prog = $('#pod-progress'), out = $('#pod-out');
   let data = null, tts = null, busy = false;
 
@@ -32,6 +34,11 @@ function init() {
     barCount.textContent = `${n} selected`;
     bar.hidden = n === 0 || busy || panelInView;
     createBtn.disabled = n === 0 || busy;
+    const ids = $$('input[data-pod]').map((c) => c.dataset.pod).filter((id, i, a) => picks.has(id) && a.indexOf(id) === i);
+    listUrl = new URL('/news/list/#' + ids.join(','), location.href).href;
+    listCopy.disabled = n === 0;
+    listOpen.href = n ? listUrl : '/news/list/';
+    listOpen.setAttribute('aria-disabled', n ? 'false' : 'true');
     clearBtn.disabled = n === 0 || busy;
   };
 
@@ -44,6 +51,10 @@ function init() {
     }
   });
   clearBtn.addEventListener('click', () => { picks.clear(); sync(); });
+  listCopy.addEventListener('click', () => {
+    const done = () => say('Reading-list link copied — paste it in an email or chat.');
+    if (navigator.clipboard) navigator.clipboard.writeText(listUrl).then(done, () => prompt('Copy this link:', listUrl)); else prompt('Copy this link:', listUrl);
+  });
   $('#pod-bar-go').addEventListener('click', () => { panel.scrollIntoView({ behavior: 'smooth' }); createBtn.focus({ preventScroll: true }); });
 
   let lastUrl = '';

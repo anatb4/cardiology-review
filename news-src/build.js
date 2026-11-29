@@ -31,6 +31,7 @@ function validate(p, where) {
   const miss = ['f', 't', 'j', 'iso', 'd'].filter((k) => !p[k]);
   if (!p.pm && !p.url) miss.push('pm or url');
   if (!site.topics[p.f]) miss.push('known topic key (got "' + p.f + '")');
+  if (p.type && !(site.studyTypes || {})[p.type]) miss.push('known study type (got "' + p.type + '")');
   if (miss.length) throw new Error(where + ': paper "' + (p.t || '?') + '" is missing ' + miss.join(', '));
 }
 issue.papers.forEach((p) => validate(p, 'issue.json'));
@@ -46,8 +47,17 @@ function linkRow(p, pick) {
   if (p.doi) a.push(`<a href="https://doi.org/${esc(p.doi)}" rel="noopener">DOI<span class="sr"> – ${esc(plain(p.t, 60))}</span></a>`);
   if (p.url) a.push(`<a href="${esc(p.url)}" rel="noopener">${esc(p.linkLabel || 'Source')}</a>`);
   a.push(`<button type="button" data-copy="${href(p)}">Copy link<span class="sr"> to ${esc(plain(p.t, 60))}</span></button>`);
-  if (pick) a.push(`<label class="pod-pick"><input type="checkbox" data-pod="${pid(p)}" data-f="${esc(p.f)}"> Add to podcast<span class="sr">: ${esc(plain(p.t, 60))}</span></label>`);
+  if (pick) a.push(`<label class="pod-pick"><input type="checkbox" data-pod="${pid(p)}" data-f="${esc(p.f)}"> Select<span class="sr">: ${esc(plain(p.t, 60))}</span></label>`);
   return `<div class="links">${a.join('')}</div>`;
+}
+const typeLabel = (p) => (p.type && (site.studyTypes || {})[p.type]) || '';
+function facts(p) {
+  const bits = [];
+  if (typeLabel(p)) bits.push(`<span class="stype">${esc(typeLabel(p))}</span>`);
+  if (p.n) bits.push(`<span class="nsize">n = ${esc(p.n)}</span>`);
+  const f = bits.length ? `<div class="facts">${bits.join('')}</div>` : '';
+  const r = p.res ? `<div class="res"><span>Key result</span> ${esc(p.res)}</div>` : '';
+  return f + r;
 }
 function summary(p) {
   if (p.ab === false || !p.s) return '<p class="sum none">Title only – no abstract available.</p>';
@@ -62,16 +72,16 @@ const keyOf = (p) => p.doi || p.pm || p.url || p.t;
 const ill = (p) => illustration(p.f, keyOf(p), 'Illustration: ' + topic(p.f).label, MOTIF[keyOf(p)]);
 
 function card(p) {
-  return `<article class="card" data-id="${pid(p)}" data-f="${esc(p.f)}">
+  return `<article class="card" data-id="${pid(p)}" data-f="${esc(p.f)}" data-t="${esc(p.type || '')}">
 ${ill(p)}
 <div class="body"><div class="rank" aria-hidden="true">${p.rank}</div>${tagLine(p)}
 <h3><a href="${href(p)}" style="color:inherit;text-decoration:none">${esc(p.t)}</a></h3>
-${srcLine(p)}${whoLine(p)}${summary(p)}${linkRow(p, true)}</div></article>`;
+${srcLine(p)}${whoLine(p)}${facts(p)}${summary(p)}${linkRow(p, true)}</div></article>`;
 }
 function item(p) {
-  return `<li class="item" data-id="${pid(p)}" data-f="${esc(p.f)}">${ill(p)}
+  return `<li class="item" data-id="${pid(p)}" data-f="${esc(p.f)}" data-t="${esc(p.type || '')}">${ill(p)}
 <div class="body">${tagLine(p)}<h3><a href="${href(p)}" style="color:inherit;text-decoration:none">${esc(p.t)}</a></h3>
-${srcLine(p)}${whoLine(p)}${summary(p)}${linkRow(p, true)}</div></li>`;
+${srcLine(p)}${whoLine(p)}${facts(p)}${summary(p)}${linkRow(p, true)}</div></li>`;
 }
 const byTopic = (papers) => {
   const g = {};
@@ -143,18 +153,27 @@ function forms() {
 function podcastPanel(is) {
   const keys = ORDER.filter((k) => is.papers.some((p) => p.f === k));
   return `<section id="podcast" aria-labelledby="h-pod" data-range="${esc(is.range)}" data-issue="${esc(is.no)}">
-<div class="sec-h"><h2 id="h-pod">Audio briefing</h2><span class="note">Make a podcast from the papers you choose</span></div>
+<div class="sec-h"><h2 id="h-pod">Your selection</h2><span class="note">Make a reading list or a podcast from the papers you choose</span></div>
 <div class="box pod">
-<p>Tick <b>Add to podcast</b> on any paper, or pick whole topics below, then create the audio. It is a spoken summary of the titles and abstract-based summaries on this page, recorded in your browser and downloadable as a WAV file. The first time, the browser downloads a voice model (about 90&nbsp;MB); a computer is faster than a phone.</p>
+<p>Tick <b>Select</b> on any paper, or pick whole topics below. Then share the selection as a <b>reading list</b> (one link for your team, e.g. before a journal club), or create an <b>audio briefing</b>: a spoken summary of the titles and abstract-based summaries, recorded in your browser and downloadable as a WAV file (the first time, the browser downloads a voice model of about 90&nbsp;MB; a computer is faster than a phone).</p>
 <fieldset class="pod-topics"><legend>Whole topics</legend>${keys.map((k) => `<label style="--tc:${site.topics[k].color}"><input type="checkbox" data-pod-topic="${k}"> ${esc(site.topics[k].label)}</label>`).join('')}</fieldset>
 <p id="pod-count" class="count" aria-live="polite"></p>
-<div class="pod-actions"><button id="pod-create" class="btn" type="button" disabled>Create podcast</button><button id="pod-clear" class="btn ghost" type="button" disabled>Clear selection</button></div>
+<div class="pod-actions"><button id="list-copy" class="btn" type="button" disabled>Copy reading-list link</button><a id="list-open" class="btn ghost" href="/news/list/" aria-disabled="true">Open reading list</a><button id="pod-create" class="btn" type="button" disabled>Create podcast</button><button id="pod-clear" class="btn ghost" type="button" disabled>Clear selection</button></div>
 <progress id="pod-progress" max="1" value="0" hidden></progress><p id="pod-status" class="src" role="status" aria-live="polite"></p>
 <div id="pod-out" hidden><audio id="pod-audio" controls preload="none"></audio>
 <div class="links"><a id="pod-download" href="#">Download audio (WAV)</a><a id="pod-script-dl" href="#">Download script</a></div>
 <details class="pod-script"><summary>Read the script</summary><pre id="pod-script"></pre></details></div>
 </div></section>
-<div id="pod-bar" class="pod-bar" hidden><span id="pod-bar-count"></span><button id="pod-bar-go" type="button" class="btn">Create podcast ↓</button></div>`;
+<div id="pod-bar" class="pod-bar" hidden><span id="pod-bar-count"></span><button id="pod-bar-go" type="button" class="btn">Reading list / podcast ↓</button></div>`;
+}
+
+// ---------- reading-list page (filled in the browser from papers.json) ----------
+function listPage() {
+  return head({ title: `Reading list – ${site.title}`, desc: 'A shared selection of papers from the ' + site.title + '.', path: '/news/list/' }) + masthead(true) +
+    `<main id="main" class="wrap"><section class="paper" style="max-width:900px"><div class="sec-h"><h1 class="serif" style="font-size:30px;margin:0">Reading list</h1><span class="note" id="list-count"></span></div>
+<div class="pod-actions noprint"><button class="btn" type="button" id="list-print">Print / save as PDF</button><button class="btn ghost" type="button" data-copy="">Copy link to this list</button></div>
+<ol id="list" class="readlist"></ol><p id="list-empty" class="empty" hidden>This list is empty. Select papers on the <a href="/news/">current issue</a> to make one.</p></section></main>
+<script type="module" src="/news/assets/list.js"></script>` + footer();
 }
 
 // ---------- index ----------
@@ -164,6 +183,9 @@ function indexPage(is, isCurrent) {
   const g = byTopic(papers.filter((p) => !five.includes(p)));
   const chips = `<button class="chip" type="button" data-f="all" aria-pressed="true">All</button>` +
     ORDER.map((k) => `<button class="chip" type="button" data-f="${k}" aria-pressed="false" style="--tc:${site.topics[k].color}"><span class="dot" aria-hidden="true"></span>${esc(site.topics[k].label)}</button>`).join('');
+  const present = Object.keys(site.studyTypes || {}).filter((k) => papers.some((p) => p.type === k));
+  const tchips = `<button class="chip small" type="button" data-t="all" aria-pressed="true">All study types</button>` +
+    present.map((k) => `<button class="chip small" type="button" data-t="${k}" aria-pressed="false">${esc(site.studyTypes[k])}</button>`).join('');
   const sections = ORDER.map((k) => {
     const list = g[k] || [];
     const t = site.topics[k];
@@ -190,7 +212,8 @@ ${list.length ? `<ul class="items">${list.map(item).join('')}</ul>` : '<p class=
 <section aria-labelledby="h-week"><div class="sec-h"><h2 id="h-week">The rest of the week, by topic</h2></div>
 <div class="tools"><label class="sr" for="q">Search all issues</label>
 <input id="q" class="search" type="search" placeholder="Search titles, journals, experts, summaries…" data-index="/news/search-index.json" autocomplete="off">
-<div class="chips" role="group" aria-label="Filter by topic">${chips}</div><div class="count" id="count" aria-live="polite"></div></div>
+<div class="chips" role="group" aria-label="Filter by topic">${chips}</div>
+<div class="chips" role="group" aria-label="Filter by study type">${tchips}</div><div class="count" id="count" aria-live="polite"></div></div>
 <div style="margin-top:16px">${sections}</div></section>
 ${podcastPanel(is)}
 ${isCurrent ? `<section aria-labelledby="h-year"><div class="sec-h"><h2 id="h-year">Papers that define ${esc(year)}</h2><span class="note">Top picks from each issue</span></div>${yearHtml}</section>
@@ -216,7 +239,7 @@ function paperPage(p, no) {
   const desc = plain(p.s || `${p.j}, ${p.d}.`, 200);
   return head({ title: `${p.t} – ${site.title}`, desc, path: href(p), type: 'article' }) + masthead(true, allIssues.find((x) => x.no === no) || issue) +
     `<main id="main" class="wrap"><article class="paper" data-id="${pid(p)}">${ill(p)}
-${tagLine(p)}<h1>${esc(p.t)}</h1>${srcLine(p)}${whoLine(p)}${summary(p)}${linkRow(p)}
+${tagLine(p)}<h1>${esc(p.t)}</h1>${srcLine(p)}${whoLine(p)}${facts(p)}${summary(p)}${linkRow(p)}
 <p class="src" style="margin-top:22px">From <a href="${no === issue.no ? '/news/' : `/news/issue/${esc(no)}/`}">issue ${esc(no)}</a> of ${esc(site.title)}.</p></article></main>` + footer();
 }
 
@@ -227,17 +250,19 @@ const w = (rel, s) => { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname
 fs.copyFileSync(path.join(SRC, 'assets', 'style.css'), path.join(NEWS, 'assets', 'style.css'));
 fs.copyFileSync(path.join(SRC, 'assets', 'app.js'), path.join(NEWS, 'assets', 'app.js'));
 fs.copyFileSync(path.join(SRC, 'assets', 'podcast.js'), path.join(NEWS, 'assets', 'podcast.js'));
+fs.copyFileSync(path.join(SRC, 'assets', 'list.js'), path.join(NEWS, 'assets', 'list.js'));
 
 w('news/index.html', indexPage(issue, true));
 w('news/archive/index.html', archivePage());
+w('news/list/index.html', listPage());
 archive.forEach((is) => w(`news/issue/${is.no}/index.html`, indexPage(is, false)));
 const flat = [];
-allIssues.forEach((is) => is.papers.forEach((p) => flat.push(Object.assign({ id: pid(p), issue: is.no, link: href(p), topicLabel: topic(p.f).label }, p))));
+allIssues.forEach((is) => is.papers.forEach((p) => flat.push(Object.assign({ id: pid(p), issue: is.no, link: href(p), topicLabel: topic(p.f).label, typeLabel: typeLabel(p) }, p))));
 const seen = new Set();
 flat.forEach((p) => { if (seen.has(p.id)) return; seen.add(p.id); w('news' + p.link.replace('/news', '') + 'index.html', paperPage(p, p.issue)); });
 
 w('news/papers.json', JSON.stringify({ site: site.title, current: issue.no, papers: flat }, null, 1));
-w('news/search-index.json', JSON.stringify(flat.map((p) => ({ id: p.id, x: [p.t, p.j, p.who, p.s, topic(p.f).label, p.pm, p.doi].join(' ').toLowerCase() }))));
+w('news/search-index.json', JSON.stringify(flat.map((p) => ({ id: p.id, x: [p.t, p.j, p.who, p.s, p.res, p.n, typeLabel(p), topic(p.f).label, p.pm, p.doi].join(' ').toLowerCase() }))));
 
 const urls = ['/news/', '/news/archive/'].concat(archive.map((a) => `/news/issue/${a.no}/`)).concat([...seen].map((id) => '/news/p/' + id + '/'));
 if (BASE) {

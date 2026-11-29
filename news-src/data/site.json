@@ -12,13 +12,54 @@
   "subscribeSubject": "Cardiology Literature Review – subscribe",
   "suggestSubject": "Cardiology Literature Review – paper suggestion",
   "topics": {
-    "guide":  {"label": "Guidelines & statements", "color": "#b4233c"},
-    "gen":    {"label": "General cardiology & trials", "color": "#1f4e79"},
-    "interv": {"label": "Interventional & structural", "color": "#b14f14"},
-    "ep":     {"label": "Electrophysiology & devices", "color": "#6b3fa0"},
-    "hf":     {"label": "Heart failure, transplant & MCS", "color": "#a61e4d"},
-    "img":    {"label": "Imaging", "color": "#0b6e7c"},
-    "prev":   {"label": "Prevention & lipids", "color": "#2b7a3d"},
-    "rehab":  {"label": "Cardiac rehabilitation", "color": "#7a5f12"}
+    "guide": {
+      "label": "Guidelines & statements",
+      "color": "#b4233c"
+    },
+    "gen": {
+      "label": "General cardiology & trials",
+      "color": "#1f4e79"
+    },
+    "interv": {
+      "label": "Interventional & structural",
+      "color": "#b14f14"
+    },
+    "ep": {
+      "label": "Electrophysiology & devices",
+      "color": "#6b3fa0"
+    },
+    "hf": {
+      "label": "Heart failure, transplant & MCS",
+      "color": "#a61e4d"
+    },
+    "img": {
+      "label": "Imaging",
+      "color": "#0b6e7c"
+    },
+    "prev": {
+      "label": "Prevention & lipids",
+      "color": "#2b7a3d"
+    },
+    "rehab": {
+      "label": "Cardiac rehabilitation",
+      "color": "#7a5f12"
+    }
+  },
+  "studyTypes": {
+    "rct": "RCT",
+    "rct-sub": "RCT analysis",
+    "meta": "Meta-analysis",
+    "registry": "Registry",
+    "cohort": "Cohort",
+    "xsec": "Cross-sectional",
+    "diag": "Diagnostic study",
+    "model": "Prediction model",
+    "design": "Trial design",
+    "guideline": "Guideline",
+    "review": "Review",
+    "case": "Case report",
+    "editorial": "Editorial",
+    "letter": "Letter",
+    "correction": "Correction"
   }
 }

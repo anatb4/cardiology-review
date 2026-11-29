@@ -33,6 +33,10 @@ Cloudflare Workers deploys it on every push to `main`: it runs `node news-src/bu
   "s": "1–3 sentences written ONLY from the abstract.",
   "pm": "43083514",               // PMID (omit only if the item has no PMID)
   "doi": "10.1016/j.jchf.2026.103508",
+  "type": "rct-sub",              // optional study type key (see site.json studyTypes): rct, rct-sub, meta, registry,
+                                  //   cohort, xsec, diag, model, design, guideline, review, case, editorial, letter, correction
+  "n": "175 patients",            // optional: sample size, ONLY as stated in the abstract
+  "res": "NT-proBNP treatment effect −81% (−85% to −76%)",  // optional: ONE key result copied from the abstract's numbers; omit if none
   "rank": 4,                      // optional 1–5 → "Five to read this week"
   "ab": false,                    // optional: no abstract → shows "Title only"
   "pick": true, "mailed": false,  // optional: hand-added editor's pick not yet emailed
@@ -41,6 +45,7 @@ Cloudflare Workers deploys it on every push to `main`: it runs `node news-src/bu
 ```
 
 Items with no PMID (e.g. a guideline on a society website): omit `pm`, add `"url"` and `"linkLabel"` (e.g. `"ESC guideline"`).
+Readers can tick papers and share them as a reading list: `/news/list/#pmid-1,pmid-2` (rendered from `papers.json`).
 "Papers that define the year" shows every paper of the current year with `rank` 1 or 2, or `year: true`.
 
 ## Weekly update (every Sunday, after the email digest is prepared)
