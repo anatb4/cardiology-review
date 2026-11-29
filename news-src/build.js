@@ -40,12 +40,13 @@ function whoLine(p) {
   if (!p.who) return '';
   return `<div class="who">${p.f === 'guide' ? 'Issued by' : 'Tracked experts'}: <b>${esc(p.who)}</b></div>`;
 }
-function linkRow(p) {
+function linkRow(p, pick) {
   const a = [];
   if (p.pm) a.push(`<a href="https://pubmed.ncbi.nlm.nih.gov/${esc(p.pm)}/" rel="noopener">PubMed<span class="sr"> – ${esc(plain(p.t, 60))}</span></a>`);
   if (p.doi) a.push(`<a href="https://doi.org/${esc(p.doi)}" rel="noopener">DOI<span class="sr"> – ${esc(plain(p.t, 60))}</span></a>`);
   if (p.url) a.push(`<a href="${esc(p.url)}" rel="noopener">${esc(p.linkLabel || 'Source')}</a>`);
   a.push(`<button type="button" data-copy="${href(p)}">Copy link<span class="sr"> to ${esc(plain(p.t, 60))}</span></button>`);
+  if (pick) a.push(`<label class="pod-pick"><input type="checkbox" data-pod="${pid(p)}" data-f="${esc(p.f)}"> Add to podcast<span class="sr">: ${esc(plain(p.t, 60))}</span></label>`);
   return `<div class="links">${a.join('')}</div>`;
 }
 function summary(p) {
@@ -61,12 +62,12 @@ function card(p) {
 ${ill(p)}
 <div class="body"><div class="rank" aria-hidden="true">${p.rank}</div>${tagLine(p)}
 <h3><a href="${href(p)}" style="color:inherit;text-decoration:none">${esc(p.t)}</a></h3>
-${srcLine(p)}${whoLine(p)}${summary(p)}${linkRow(p)}</div></article>`;
+${srcLine(p)}${whoLine(p)}${summary(p)}${linkRow(p, true)}</div></article>`;
 }
 function item(p) {
   return `<li class="item" data-id="${pid(p)}" data-f="${esc(p.f)}">${ill(p)}
 <div class="body">${tagLine(p)}<h3><a href="${href(p)}" style="color:inherit;text-decoration:none">${esc(p.t)}</a></h3>
-${srcLine(p)}${whoLine(p)}${summary(p)}${linkRow(p)}</div></li>`;
+${srcLine(p)}${whoLine(p)}${summary(p)}${linkRow(p, true)}</div></li>`;
 }
 const byTopic = (papers) => {
   const g = {};
@@ -105,7 +106,7 @@ function footer() {
 <h2>Tracked experts</h2><div class="experts">${ex}</div>
 <p>Papers are found in PubMed by author and checked by affiliation and topic; namesakes are filtered out. Only clinical papers published in the issue week are included. Summaries are written only from the PubMed abstract.</p>
 <p class="credit">Curated by ${esc(site.curator)}</p>
-</div></footer><script src="/news/assets/app.js" defer></script></body></html>`;
+</div></footer><script src="/news/assets/app.js" defer></script><script type="module" src="/news/assets/podcast.js"></script></body></html>`;
 }
 
 // ---------- forms ----------
@@ -132,6 +133,24 @@ function forms() {
 <input type="hidden" name="_subject" value="${esc(site.suggestSubject)}">${common}${next('suggest')}
 <button class="btn" type="submit" ${code ? '' : 'disabled'}>Send suggestion</button></form></div>
 </div></section>`;
+}
+
+// ---------- podcast panel ----------
+function podcastPanel(is) {
+  const keys = ORDER.filter((k) => is.papers.some((p) => p.f === k));
+  return `<section id="podcast" aria-labelledby="h-pod" data-range="${esc(is.range)}" data-issue="${esc(is.no)}">
+<div class="sec-h"><h2 id="h-pod">Audio briefing</h2><span class="note">Make a podcast from the papers you choose</span></div>
+<div class="box pod">
+<p>Tick <b>Add to podcast</b> on any paper, or pick whole topics below, then create the audio. It is a spoken summary of the titles and abstract-based summaries on this page, recorded in your browser and downloadable as a WAV file. The first time, the browser downloads a voice model (about 90&nbsp;MB); a computer is faster than a phone.</p>
+<fieldset class="pod-topics"><legend>Whole topics</legend>${keys.map((k) => `<label style="--tc:${site.topics[k].color}"><input type="checkbox" data-pod-topic="${k}"> ${esc(site.topics[k].label)}</label>`).join('')}</fieldset>
+<p id="pod-count" class="count" aria-live="polite"></p>
+<div class="pod-actions"><button id="pod-create" class="btn" type="button" disabled>Create podcast</button><button id="pod-clear" class="btn ghost" type="button" disabled>Clear selection</button></div>
+<progress id="pod-progress" max="1" value="0" hidden></progress><p id="pod-status" class="src" role="status" aria-live="polite"></p>
+<div id="pod-out" hidden><audio id="pod-audio" controls preload="none"></audio>
+<div class="links"><a id="pod-download" href="#">Download audio (WAV)</a><a id="pod-script-dl" href="#">Download script</a></div>
+<details class="pod-script"><summary>Read the script</summary><pre id="pod-script"></pre></details></div>
+</div></section>
+<div id="pod-bar" class="pod-bar" hidden><span id="pod-bar-count"></span><button id="pod-bar-go" type="button" class="btn">Create podcast ↓</button></div>`;
 }
 
 // ---------- index ----------
@@ -169,6 +188,7 @@ ${list.length ? `<ul class="items">${list.map(item).join('')}</ul>` : '<p class=
 <input id="q" class="search" type="search" placeholder="Search titles, journals, experts, summaries…" data-index="/news/search-index.json" autocomplete="off">
 <div class="chips" role="group" aria-label="Filter by topic">${chips}</div><div class="count" id="count" aria-live="polite"></div></div>
 <div style="margin-top:16px">${sections}</div></section>
+${podcastPanel(is)}
 ${isCurrent ? `<section aria-labelledby="h-year"><div class="sec-h"><h2 id="h-year">Papers that define ${esc(year)}</h2><span class="note">Top picks from each issue</span></div>${yearHtml}</section>
 <section aria-labelledby="h-arch"><div class="sec-h"><h2 id="h-arch">Past issues</h2></div>${arch}</section>` : ''}
 ${forms()}
@@ -202,12 +222,13 @@ fs.mkdirSync(path.join(NEWS, 'assets'), { recursive: true });
 const w = (rel, s) => { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
 fs.copyFileSync(path.join(SRC, 'assets', 'style.css'), path.join(NEWS, 'assets', 'style.css'));
 fs.copyFileSync(path.join(SRC, 'assets', 'app.js'), path.join(NEWS, 'assets', 'app.js'));
+fs.copyFileSync(path.join(SRC, 'assets', 'podcast.js'), path.join(NEWS, 'assets', 'podcast.js'));
 
 w('news/index.html', indexPage(issue, true));
 w('news/archive/index.html', archivePage());
 archive.forEach((is) => w(`news/issue/${is.no}/index.html`, indexPage(is, false)));
 const flat = [];
-allIssues.forEach((is) => is.papers.forEach((p) => flat.push(Object.assign({ id: pid(p), issue: is.no, link: href(p) }, p))));
+allIssues.forEach((is) => is.papers.forEach((p) => flat.push(Object.assign({ id: pid(p), issue: is.no, link: href(p), topicLabel: topic(p.f).label }, p))));
 const seen = new Set();
 flat.forEach((p) => { if (seen.has(p.id)) return; seen.add(p.id); w('news' + p.link.replace('/news', '') + 'index.html', paperPage(p, p.issue)); });
 

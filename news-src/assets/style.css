@@ -127,3 +127,19 @@ footer h2 { font-size: 20px; color: var(--ink); margin: 0 0 10px; }
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 10px 14px; border-radius: 6px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
 .toast.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Podcast */
+.pod-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink); border: 1px dashed var(--muted); border-radius: 4px; padding: 6px 10px; cursor: pointer; min-height: 32px; }
+.pod-pick input, .pod-topics input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+.pod-pick:has(input:checked) { background: var(--soft); border-style: solid; border-color: var(--accent); }
+.pod-topics { border: 0; padding: 0; margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 8px; }
+.pod-topics legend { font-size: 14px; font-weight: 600; margin-bottom: 8px; padding: 0; }
+.pod-topics label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; border: 1px solid var(--line); border-left: 4px solid var(--tc); border-radius: 4px; padding: 7px 10px; background: var(--surface); cursor: pointer; }
+.pod-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.pod progress { width: 100%; height: 10px; margin-top: 14px; accent-color: var(--accent); }
+.pod audio { width: 100%; margin: 12px 0 4px; }
+.pod-script pre { white-space: pre-wrap; font: 14px/1.55 inherit; font-family: inherit; background: var(--bg); padding: 12px; border-radius: 6px; max-height: 320px; overflow: auto; }
+.pod-script summary { cursor: pointer; margin-top: 10px; font-weight: 600; }
+.pod-bar { position: fixed; left: 50%; transform: translateX(-50%); bottom: 14px; z-index: 20; display: flex; align-items: center; gap: 14px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.12); border-radius: 999px; padding: 6px 6px 6px 18px; font-weight: 600; font-size: 14px; }
+.pod-bar .btn { margin: 0; border-radius: 999px; }
+.pod-bar[hidden] { display: none; }

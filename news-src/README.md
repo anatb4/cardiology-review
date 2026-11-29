@@ -18,7 +18,7 @@ Cloudflare Workers deploys it on every push to `main`: it runs `node news-src/bu
 | `sync.sh` | Same as `node news-src/build.js` |
 | `pending.mjs` | Lists papers with `mailed:false`; `--mark` sets them to `true` |
 | `lib/illus.js` | Generated illustrations (picked by DOI) |
-| `assets/` | `style.css`, `app.js` (palette by sunrise/sunset, filters, search, copy-link, forms) |
+| `assets/` | `style.css`, `app.js` (palette by sunrise/sunset, filters, search, copy-link, forms), `podcast.js` (audio briefing: readers pick papers/topics; the script is built only from the paper fields and spoken in the browser with Kokoro-82M, downloadable as WAV — no server, no data to maintain) |
 
 ## Paper object
 
