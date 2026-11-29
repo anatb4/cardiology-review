@@ -3,7 +3,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { illustration } = require('./lib/illus');
+const { illustration, assignMotifs } = require('./lib/illus');
 
 const SRC = __dirname;
 const ROOT = path.join(SRC, '..');
@@ -55,7 +55,11 @@ function summary(p) {
 }
 const tagLine = (p) => `<span class="tag" style="--tc:${topic(p.f).color}">${esc(topic(p.f).label)}</span>`;
 const srcLine = (p) => `<div class="src">${esc(p.j)} · <time datetime="${esc(p.iso)}">${esc(p.d)}</time>${p.pick ? ' · Editor’s pick' : ''}</div>`;
-const ill = (p) => illustration(p.f, p.doi || p.pm || p.url || p.t, 'Illustration: ' + topic(p.f).label);
+const MOTIF = {};
+const byOrder = (is) => { const r = is.papers.filter((p) => p.rank).sort((a, b) => a.rank - b.rank).slice(0, 5); return r.concat(is.papers.filter((p) => !r.includes(p)).sort((a, b) => (a.f === b.f ? (b.iso || '').localeCompare(a.iso || '') : 0))); };
+[issue].concat(archive).forEach((is) => Object.assign(MOTIF, assignMotifs(byOrder(is)), MOTIF));
+const keyOf = (p) => p.doi || p.pm || p.url || p.t;
+const ill = (p) => illustration(p.f, keyOf(p), 'Illustration: ' + topic(p.f).label, MOTIF[keyOf(p)]);
 
 function card(p) {
   return `<article class="card" data-id="${pid(p)}" data-f="${esc(p.f)}">
