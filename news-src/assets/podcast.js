@@ -89,7 +89,7 @@ function init() {
       out.hidden = false;
     } catch (err) {
       console.error(err);
-      say('Sorry, the audio could not be created in this browser. Try an up-to-date Chrome, Edge or Safari on a computer.');
+      say('Sorry, the audio could not be created in this browser. Try an up-to-date Chrome, Edge or Safari on a computer. (Details: ' + String((err && err.message) || err).slice(0, 200) + ')');
     } finally {
       busy = false; prog.hidden = true; sync();
     }
