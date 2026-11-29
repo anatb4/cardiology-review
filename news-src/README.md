@@ -14,7 +14,7 @@ Cloudflare Workers deploys it on every push to `main`: it runs `node news-src/bu
 | `data/archive.json` | Earlier issues, newest first (same shape as `issue.json`) |
 | `data/experts.json` | Tracked experts by subfield `[{group, names[]}]` (footer) |
 | `data/site.json` | Title, curator, city/coordinates for the day-night palette, `baseUrl`, `formsubmit` code, form subjects, topic keys + colours |
-| `build.js` | Rebuilds `public/` (index, one page per paper at `/news/p/pmid-<PMID>/`, `papers.json`, `search-index.json`, `sitemap.xml`, `llms.txt`) |
+| `build.js` | Rebuilds `public/` (index, `/news/archive/`, one page per past issue at `/news/issue/<no>/`, one page per paper at `/news/p/pmid-<PMID>/`, `papers.json`, `search-index.json`, `sitemap.xml`, `llms.txt`) |
 | `sync.sh` | Same as `node news-src/build.js` |
 | `pending.mjs` | Lists papers with `mailed:false`; `--mark` sets them to `true` |
 | `lib/illus.js` | Generated illustrations (picked by DOI) |
@@ -46,7 +46,7 @@ Items with no PMID (e.g. a guideline on a society website): omit `pm`, add `"url
 ## Weekly update (every Sunday, after the email digest is prepared)
 
 1. Read `data/issue.json` and `data/archive.json`.
-2. Move the current issue to the **front** of `archive.json` (`archive.unshift(currentIssue)`).
+2. Move the current issue to the **front** of `archive.json` (`archive.unshift(currentIssue)`). It then gets its own permanent page at `/news/issue/<no>/` and is listed on `/news/archive/`.
 3. Write the new `issue.json`: `no` = previous `no` + 1; `from`/`to` = the 7-day window (YYYY-MM-DD);
    `range` like `"29 Nov – 5 Dec 2026"`; `papers` = exactly the papers in this week's email
    (same inclusion rules: clinical topics only, publication date inside the window, namesakes removed,

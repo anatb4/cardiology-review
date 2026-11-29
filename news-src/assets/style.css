@@ -29,6 +29,11 @@ a:focus-visible, button:focus-visible, summary:focus-visible, input:focus-visibl
 .meta { color: var(--muted); font-size: 15px; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; }
 .meta .issue { font-weight: 700; color: var(--ink); }
 .phase { font-size: 12px; color: var(--muted); }
+.nav { display: flex; gap: 18px; margin-top: 10px; font-size: 14px; font-weight: 600; }
+.nav a { text-decoration: none; border-bottom: 2px solid transparent; padding-bottom: 2px; }
+.nav a:hover { border-bottom-color: var(--accent); }
+.toplist { margin: 0 0 14px; padding-left: 22px; }
+.toplist li { margin: 6px 0; }
 .rule { height: 3px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); margin: 14px 0 0; opacity: .8; }
 
 section { margin: 34px 0; }
