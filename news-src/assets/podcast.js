@@ -46,6 +46,12 @@ function init() {
   clearBtn.addEventListener('click', () => { picks.clear(); sync(); });
   $('#pod-bar-go').addEventListener('click', () => { panel.scrollIntoView({ behavior: 'smooth' }); createBtn.focus({ preventScroll: true }); });
 
+  let lastUrl = '';
+  const realFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    const u = typeof input === 'string' ? input : (input && input.url) || String(input);
+    return realFetch(input, init).catch((e) => { lastUrl = u; throw e; });
+  };
   createBtn.addEventListener('click', async () => {
     if (busy || !picks.size) return;
     busy = true; sync(); out.hidden = true; prog.hidden = false; prog.value = 0;
@@ -89,7 +95,7 @@ function init() {
       out.hidden = false;
     } catch (err) {
       console.error(err);
-      say('Sorry, the audio could not be created in this browser. Try an up-to-date Chrome, Edge or Safari on a computer. (Details: ' + String((err && err.message) || err).slice(0, 200) + ')');
+      say('Sorry, the audio could not be created in this browser. Try an up-to-date Chrome, Edge or Safari on a computer. (Details: ' + String((err && err.message) || err).slice(0, 200) + (lastUrl ? ' — ' + lastUrl.slice(0, 160) : '') + ')');
     } finally {
       busy = false; prog.hidden = true; sync();
     }
