@@ -103,6 +103,8 @@ function init() {
 
   function say(t) { status.textContent = t; }
   sync();
+  // Self-test: /news/#podtest selects the first paper and creates the audio.
+  if (location.hash === '#podtest') { const c = $('input[data-pod]'); if (c) { picks.add(c.dataset.pod); sync(); createBtn.click(); } }
 }
 
 // ---------- script (only the site's own fields) ----------
