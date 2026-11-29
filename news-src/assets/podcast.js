@@ -48,8 +48,10 @@ function init() {
 
   let lastUrl = '';
   const realFetch = window.fetch.bind(window);
+  // Route the voice-model downloads through this site's own /hf/ proxy (see worker.js).
   window.fetch = (input, init) => {
-    const u = typeof input === 'string' ? input : (input && input.url) || String(input);
+    let u = typeof input === 'string' ? input : (input && input.url) || String(input);
+    if (u.startsWith('https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/')) { u = '/hf/' + u.slice('https://huggingface.co/'.length); input = u; }
     return realFetch(input, init).catch((e) => { lastUrl = u; throw e; });
   };
   createBtn.addEventListener('click', async () => {

@@ -1,11 +1,15 @@
 {
-  // Cloudflare Workers static site. Cloudflare runs the build command, then serves ./public.
+  // Cloudflare Workers: static site in ./public (built by the build command) + worker.js,
+  // which only handles /hf/* (same-origin proxy for the podcast voice model).
   "name": "cardiology-review",
+  "main": "worker.js",
   "compatibility_date": "2026-11-01",
   "build": { "command": "node news-src/build.js" },
   "assets": {
     "directory": "./public",
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
-    "not_found_handling": "404-page"
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/hf/*"]
   }
 }
