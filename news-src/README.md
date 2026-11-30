@@ -19,6 +19,7 @@ Cloudflare Workers deploys it on every push to `main`: it runs `node news-src/bu
 | `pending.mjs` | Lists papers with `mailed:false`; `--mark` sets them to `true` |
 | `lib/illus.js` | Generated illustrations (picked by DOI) |
 | `assets/` | `style.css`, `app.js` (palette by sunrise/sunset, filters, search, copy-link, forms), `script.js` (builds the spoken script: title + `pod` text per paper, no journal/date/author lines), `podcast.js` (readers pick papers/topics; speech made in the browser with Kokoro-82M, downloadable as WAV) |
+| `assets/abstract.js` | "Abstract" button (papers with `pm` and no `ab:false`): opens a pop-up with the abstract, fetched live from PubMed via the worker route `/pm/abstract/<PMID>` (cached 7 days). Nothing to maintain. |
 | `episode.py`, `episode-script.mjs` | Weekly MP3 of the five ranked papers (same voice, made in the weekly task) → `episodes/issue-<no>.mp3` + `.txt`; shown above "Five to read" |
 
 ## Paper object

@@ -43,6 +43,7 @@ function whoLine(p) {
 }
 function linkRow(p, pick) {
   const a = [];
+  if (p.pm && p.ab !== false) a.push(`<button type="button" data-abs="${esc(p.pm)}" aria-haspopup="dialog">Abstract<span class="sr"> – ${esc(plain(p.t, 60))}</span></button>`);
   if (p.pm) a.push(`<a href="https://pubmed.ncbi.nlm.nih.gov/${esc(p.pm)}/" rel="noopener">PubMed<span class="sr"> – ${esc(plain(p.t, 60))}</span></a>`);
   if (p.doi) a.push(`<a href="https://doi.org/${esc(p.doi)}" rel="noopener">DOI<span class="sr"> – ${esc(plain(p.t, 60))}</span></a>`);
   if (p.url) a.push(`<a href="${esc(p.url)}" rel="noopener">${esc(p.linkLabel || 'Source')}</a>`);
@@ -120,7 +121,7 @@ function footer() {
 <h2>Tracked experts</h2><div class="experts">${ex}</div>
 <p>Papers are found in PubMed by author and checked by affiliation and topic; namesakes are filtered out. Only clinical papers published in the issue week are included. Summaries are written only from the PubMed abstract.</p>
 <p class="credit">Curated by ${esc(site.curator)}</p>
-</div></footer><script src="/news/assets/app.js" defer></script><script type="module" src="/news/assets/podcast.js"></script></body></html>`;
+</div></footer><script src="/news/assets/app.js" defer></script><script src="/news/assets/abstract.js" defer></script><script type="module" src="/news/assets/podcast.js"></script></body></html>`;
 }
 
 // ---------- forms ----------
@@ -258,6 +259,7 @@ fs.mkdirSync(path.join(NEWS, 'assets'), { recursive: true });
 const w = (rel, s) => { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
 fs.copyFileSync(path.join(SRC, 'assets', 'style.css'), path.join(NEWS, 'assets', 'style.css'));
 fs.copyFileSync(path.join(SRC, 'assets', 'app.js'), path.join(NEWS, 'assets', 'app.js'));
+fs.copyFileSync(path.join(SRC, 'assets', 'abstract.js'), path.join(NEWS, 'assets', 'abstract.js'));
 fs.copyFileSync(path.join(SRC, 'assets', 'podcast.js'), path.join(NEWS, 'assets', 'podcast.js'));
 fs.copyFileSync(path.join(SRC, 'assets', 'list.js'), path.join(NEWS, 'assets', 'list.js'));
 fs.copyFileSync(path.join(SRC, 'assets', 'tts-worker.js'), path.join(NEWS, 'assets', 'tts-worker.js'));
