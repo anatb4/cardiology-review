@@ -108,7 +108,7 @@ ${BASE ? `<meta property="og:url" content="${esc(abs(o.path))}"><link rel="canon
 function masthead(sub, is) {
   is = is || issue;
   return `<header class="mast"><div class="wrap">
-<div class="kicker">${esc(site.org)}</div>
+<a class="logo" href="/news/"><img src="/news/assets/sheba-leviev-logo.png" width="900" height="184" alt="${esc(site.org)}"></a>
 <${sub ? 'div class="serif" style="font-size:28px;margin:6px 0 2px"' : 'h1'}><a href="/news/" style="color:inherit;text-decoration:none">${esc(site.title)}</a></${sub ? 'div' : 'h1'}>
 <div class="meta"><span class="issue">Issue ${esc(is.no)}</span><span>${esc(is.range)}</span><span>${is.papers.length} items</span><span class="phase" id="phase"></span></div>
 <nav class="nav" aria-label="Site"><a href="/news/">Current issue</a><a href="/news/archive/">Archive</a></nav>
@@ -252,6 +252,7 @@ fs.copyFileSync(path.join(SRC, 'assets', 'app.js'), path.join(NEWS, 'assets', 'a
 fs.copyFileSync(path.join(SRC, 'assets', 'podcast.js'), path.join(NEWS, 'assets', 'podcast.js'));
 fs.copyFileSync(path.join(SRC, 'assets', 'list.js'), path.join(NEWS, 'assets', 'list.js'));
 fs.copyFileSync(path.join(SRC, 'assets', 'tts-worker.js'), path.join(NEWS, 'assets', 'tts-worker.js'));
+fs.copyFileSync(path.join(SRC, 'assets', 'sheba-leviev-logo.png'), path.join(NEWS, 'assets', 'sheba-leviev-logo.png'));
 
 w('news/index.html', indexPage(issue, true));
 w('news/archive/index.html', archivePage());
