@@ -1,9 +1,6 @@
 // Audio briefing: pick papers or topics, then create a downloadable spoken summary.
 // The script is built only from the site's own data (titles, journals, experts, abstract-based summaries).
-// Speech is generated in the browser with Kokoro-82M (Apache-2.0); nothing is sent to a server.
-const KOKORO = 'https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm';
-const MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
-const VOICE = 'af_heart';
+// Speech is generated in the browser with Kokoro-82M (Apache-2.0) in a background worker (tts-worker.js).
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -58,13 +55,7 @@ function init() {
   $('#pod-bar-go').addEventListener('click', () => { panel.scrollIntoView({ behavior: 'smooth' }); createBtn.focus({ preventScroll: true }); });
 
   let lastUrl = '';
-  const realFetch = window.fetch.bind(window);
-  // Route the voice-model downloads through this site's own /hf/ proxy (see worker.js).
-  window.fetch = (input, init) => {
-    let u = typeof input === 'string' ? input : (input && input.url) || String(input);
-    if (u.startsWith('https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/')) { u = '/hf/' + u.slice('https://huggingface.co/'.length); input = u; }
-    return realFetch(input, init).catch((e) => { lastUrl = u; throw e; });
-  };
+
   createBtn.addEventListener('click', async () => {
     if (busy || !picks.size) return;
     busy = true; sync(); out.hidden = true; prog.hidden = false; prog.value = 0;
@@ -79,20 +70,17 @@ function init() {
 
       if (!tts) {
         say('Loading the voice model (about 90 MB, only the first time)…');
-        const { KokoroTTS } = await import(KOKORO);
-        tts = await KokoroTTS.from_pretrained(MODEL, {
-          dtype: 'q8', device: 'wasm',
-          progress_callback: (p) => { if (p.status === 'progress' && p.total) { prog.value = (p.loaded / p.total) * 0.3; } },
-        });
+        tts = makeWorker((v) => { prog.value = v * 0.3; });
+        await tts.call({ type: 'init' });
       }
       const sentences = [];
       segments.forEach((seg, si) => seg.forEach((s, i) => sentences.push({ text: speakable(s), pause: i === seg.length - 1 && si < segments.length - 1 ? 0.75 : 0.28 })));
       const parts = []; let rate = 24000;
       for (let i = 0; i < sentences.length; i++) {
-        say(`Recording ${i + 1} of ${sentences.length}…`);
+        say(`Recording ${i + 1} of ${sentences.length}… (you can keep reading while it works)`);
         prog.value = 0.3 + 0.7 * (i / sentences.length);
-        const a = await tts.generate(sentences[i].text, { voice: VOICE });
-        rate = a.sampling_rate || rate;
+        const a = await tts.call({ type: 'say', text: sentences[i].text });
+        rate = a.rate || rate;
         parts.push(a.audio, new Float32Array(Math.round(rate * sentences[i].pause)));
       }
       prog.value = 1;
@@ -118,6 +106,20 @@ function init() {
   sync();
   // Self-test: /news/#podtest selects the first paper and creates the audio.
   if (location.hash === '#podtest') { const c = $('input[data-pod]'); if (c) { picks.add(c.dataset.pod); sync(); createBtn.click(); } }
+}
+
+// ---------- background worker wrapper ----------
+function makeWorker(onLoad) {
+  const w = new Worker('/news/assets/tts-worker.js', { type: 'module' });
+  let n = 0; const waiting = new Map();
+  w.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === 'load') { onLoad(m.v); return; }
+    const p = waiting.get(m.id); if (!p) return; waiting.delete(m.id);
+    m.type === 'error' ? p.reject(new Error(m.message)) : p.resolve(m);
+  };
+  w.onerror = (e) => { waiting.forEach((p) => p.reject(new Error(e.message || 'worker error'))); waiting.clear(); };
+  return { call: (msg) => new Promise((resolve, reject) => { const id = ++n; waiting.set(id, { resolve, reject }); w.postMessage({ ...msg, id }); }) };
 }
 
 // ---------- script (only the site's own fields) ----------

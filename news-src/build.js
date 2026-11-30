@@ -251,6 +251,7 @@ fs.copyFileSync(path.join(SRC, 'assets', 'style.css'), path.join(NEWS, 'assets',
 fs.copyFileSync(path.join(SRC, 'assets', 'app.js'), path.join(NEWS, 'assets', 'app.js'));
 fs.copyFileSync(path.join(SRC, 'assets', 'podcast.js'), path.join(NEWS, 'assets', 'podcast.js'));
 fs.copyFileSync(path.join(SRC, 'assets', 'list.js'), path.join(NEWS, 'assets', 'list.js'));
+fs.copyFileSync(path.join(SRC, 'assets', 'tts-worker.js'), path.join(NEWS, 'assets', 'tts-worker.js'));
 
 w('news/index.html', indexPage(issue, true));
 w('news/archive/index.html', archivePage());
