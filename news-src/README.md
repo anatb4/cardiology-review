@@ -18,7 +18,8 @@ Cloudflare Workers deploys it on every push to `main`: it runs `node news-src/bu
 | `sync.sh` | Same as `node news-src/build.js` |
 | `pending.mjs` | Lists papers with `mailed:false`; `--mark` sets them to `true` |
 | `lib/illus.js` | Generated illustrations (picked by DOI) |
-| `assets/` | `style.css`, `app.js` (palette by sunrise/sunset, filters, search, copy-link, forms), `podcast.js` (audio briefing: readers pick papers/topics; the script is built only from the paper fields and spoken in the browser with Kokoro-82M, downloadable as WAV — no server, no data to maintain) |
+| `assets/` | `style.css`, `app.js` (palette by sunrise/sunset, filters, search, copy-link, forms), `script.js` (builds the spoken script: title + `pod` text per paper, no journal/date/author lines), `podcast.js` (readers pick papers/topics; speech made in the browser with Kokoro-82M, downloadable as WAV) |
+| `episode.py`, `episode-script.mjs` | Weekly MP3 of the five ranked papers (same voice, made in the weekly task) → `episodes/issue-<no>.mp3` + `.txt`; shown above "Five to read" |
 
 ## Paper object
 
@@ -31,6 +32,9 @@ Cloudflare Workers deploys it on every push to `main`: it runs `node news-src/bu
   "d": "24 Nov",                  // short display date
   "who": "Solomon SD (middle)",   // tracked experts + author position; for guidelines: the issuing body
   "s": "1–3 sentences written ONLY from the abstract.",
+  "pod": "4–6 spoken sentences ONLY from the abstract, in your own words (never copied): the question, the design,
+          the population and n, the main results WITH their numbers, the authors' conclusion. No journal, date or
+          author names. Write numbers as spoken ('hazard ratio 1.81', '52.5 percent'). Omit when there is no abstract.",
   "pm": "43083514",               // PMID (omit only if the item has no PMID)
   "doi": "10.1016/j.jchf.2026.103508",
   "type": "rct-sub",              // optional study type key (see site.json studyTypes): rct, rct-sub, meta, registry,
@@ -55,13 +59,19 @@ Readers can tick papers and share them as a reading list: `/news/list/#pmid-1,pm
 3. Write the new `issue.json`: `no` = previous `no` + 1; `from`/`to` = the 7-day window (YYYY-MM-DD);
    `range` like `"29 Nov – 5 Dec 2026"`; `papers` = exactly the papers in this week's email
    (same inclusion rules: clinical topics only, publication date inside the window, namesakes removed,
-   summaries only from abstracts). Give 5 papers `rank` 1–5.
+   summaries only from abstracts). Give 5 papers `rank` 1–5. Write `pod` for every paper that has an abstract.
 4. Run `node news-src/pending.mjs` and include any `mailed:false` picks in the email; after the email
    is sent run `node news-src/pending.mjs --mark`.
-5. Run `node news-src/build.js` – it must finish with `built issue N` and no error
+5. Make the weekly episode (five ranked papers):
+   `pip install --break-system-packages -q kokoro-onnx soundfile`, download once into `~/kokoro`
+   `kokoro-v1.0.int8.onnx` and `voices-v1.0.bin` from
+   `https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/<file>`,
+   then `python3 news-src/episode.py ~/kokoro` (takes a few minutes). It writes `news-src/episodes/issue-<no>.mp3` and `.txt`.
+   Keep the episodes of the current issue and the 7 most recent archived issues; delete older ones.
+6. Run `node news-src/build.js` – it must finish with `built issue N` and no error
    (it validates every paper and stops on a missing field or unknown topic key).
-6. Commit only `news-src/data/*.json` to `main` with message `Issue N: <range>`. Cloudflare rebuilds and deploys.
-7. Check the live page shows the new issue number.
+7. Commit only `news-src/data/*.json` and `news-src/episodes/*` to `main` with message `Issue N: <range>`. Cloudflare rebuilds and deploys.
+8. Check the live page shows the new issue number and the episode player.
 
 ## One-time settings (data/site.json)
 

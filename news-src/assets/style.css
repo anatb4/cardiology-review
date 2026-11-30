@@ -168,3 +168,10 @@ a.btn[aria-disabled="true"] { opacity: .5; pointer-events: none; }
   .readlist li { break-inside: avoid; }
   .readlist .links a::after { content: ""; }
 }
+
+.episode { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 12px 16px; margin: 0 0 18px; }
+.episode b { display: block; font-size: 15px; }
+.episode .note { font-size: 13px; }
+.episode audio { flex: 1 1 280px; min-width: 240px; height: 40px; }
+.episode .links { display: flex; gap: 14px; font-size: 14px; }
+@media print { .episode { display: none; } }

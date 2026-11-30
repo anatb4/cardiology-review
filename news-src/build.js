@@ -150,12 +150,21 @@ function forms() {
 }
 
 // ---------- podcast panel ----------
+function episodeBox(is) {
+  const f = path.join(SRC, 'episodes', `issue-${is.no}.mp3`);
+  if (!fs.existsSync(f)) return '';
+  const mb = (fs.statSync(f).size / 1048576).toFixed(1);
+  const u = `/news/episodes/issue-${is.no}.mp3`, t = `/news/episodes/issue-${is.no}.txt`;
+  return `<div class="episode"><div><b>Listen to these five</b><span class="note">Spoken summaries from the abstracts · MP3, ${mb} MB</span></div>
+<audio controls preload="none" src="${u}"></audio>
+<div class="links"><a href="${u}" download>Download MP3</a><a href="${t}">Script</a></div></div>`;
+}
 function podcastPanel(is) {
   const keys = ORDER.filter((k) => is.papers.some((p) => p.f === k));
   return `<section id="podcast" aria-labelledby="h-pod" data-range="${esc(is.range)}" data-issue="${esc(is.no)}">
 <div class="sec-h"><h2 id="h-pod">Your selection</h2><span class="note">Make a reading list or a podcast from the papers you choose</span></div>
 <div class="box pod">
-<p>Tick <b>Select</b> on any paper, or pick whole topics below. Then share the selection as a <b>reading list</b> (one link for your team, e.g. before a journal club), or create an <b>audio briefing</b>: a spoken summary of the titles and abstract-based summaries, recorded in your browser and downloadable as a WAV file (the first time, the browser downloads a voice model of about 90&nbsp;MB; a computer is faster than a phone).</p>
+<p>Tick <b>Select</b> on any paper, or pick whole topics below. Then share the selection as a <b>reading list</b> (one link for your team, e.g. before a journal club), or create an <b>audio briefing</b>: a spoken summary of each paper's question, design, population and main results, recorded in your browser and downloadable as a WAV file (the first time, the browser downloads a voice model of about 90&nbsp;MB; a computer is faster than a phone).</p>
 <fieldset class="pod-topics"><legend>Whole topics</legend>${keys.map((k) => `<label style="--tc:${site.topics[k].color}"><input type="checkbox" data-pod-topic="${k}"> ${esc(site.topics[k].label)}</label>`).join('')}</fieldset>
 <p id="pod-count" class="count" aria-live="polite"></p>
 <div class="pod-actions"><button id="list-copy" class="btn" type="button" disabled>Copy reading-list link</button><a id="list-open" class="btn ghost" href="/news/list/" aria-disabled="true">Open reading list</a><button id="pod-create" class="btn" type="button" disabled>Create podcast</button><button id="pod-clear" class="btn ghost" type="button" disabled>Clear selection</button></div>
@@ -207,7 +216,7 @@ ${list.length ? `<ul class="items">${list.map(item).join('')}</ul>` : '<p class=
 
   return head({ title: `${site.title} – Issue ${is.no}, ${is.range}`, desc: `${site.tagline}. Issue ${is.no}: ${is.range}, ${papers.length} papers and guidelines.`, path: path0 }) +
     masthead(!isCurrent, is) + `<main id="main" class="wrap">${banner}
-<section aria-labelledby="h-five" class="five-wrap"><div class="sec-h"><h2 id="h-five">Five to read this week</h2></div>
+<section aria-labelledby="h-five" class="five-wrap"><div class="sec-h"><h2 id="h-five">Five to read this week</h2></div>${episodeBox(is)}
 <div class="five">${five.map(card).join('')}</div></section>
 <section aria-labelledby="h-week"><div class="sec-h"><h2 id="h-week">The rest of the week, by topic</h2></div>
 <div class="tools"><label class="sr" for="q">Search all issues</label>
@@ -252,6 +261,9 @@ fs.copyFileSync(path.join(SRC, 'assets', 'app.js'), path.join(NEWS, 'assets', 'a
 fs.copyFileSync(path.join(SRC, 'assets', 'podcast.js'), path.join(NEWS, 'assets', 'podcast.js'));
 fs.copyFileSync(path.join(SRC, 'assets', 'list.js'), path.join(NEWS, 'assets', 'list.js'));
 fs.copyFileSync(path.join(SRC, 'assets', 'tts-worker.js'), path.join(NEWS, 'assets', 'tts-worker.js'));
+fs.mkdirSync(path.join(NEWS, 'episodes'), { recursive: true });
+if (fs.existsSync(path.join(SRC, 'episodes'))) fs.readdirSync(path.join(SRC, 'episodes')).filter((x) => /\.(mp3|txt)$/.test(x)).forEach((x) => fs.copyFileSync(path.join(SRC, 'episodes', x), path.join(NEWS, 'episodes', x)));
+fs.copyFileSync(path.join(SRC, 'assets', 'script.js'), path.join(NEWS, 'assets', 'script.js'));
 fs.copyFileSync(path.join(SRC, 'assets', 'sheba-leviev-logo.png'), path.join(NEWS, 'assets', 'sheba-leviev-logo.png'));
 
 w('news/index.html', indexPage(issue, true));

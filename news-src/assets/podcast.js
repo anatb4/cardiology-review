@@ -1,6 +1,8 @@
 // Audio briefing: pick papers or topics, then create a downloadable spoken summary.
-// The script is built only from the site's own data (titles, journals, experts, abstract-based summaries).
+// The script (script.js) is built only from the site's own data: titles and abstract-based summaries.
 // Speech is generated in the browser with Kokoro-82M (Apache-2.0) in a background worker (tts-worker.js).
+
+import { buildScript, speakable } from './script.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -123,71 +125,6 @@ function makeWorker(onLoad) {
 }
 
 // ---------- script (only the site's own fields) ----------
-function buildScript(papers, range) {
-  const n = papers.length;
-  const segs = [[
-    'Welcome to the Cardiology Literature Review audio briefing, from the Leviev Heart Center at Sheba Medical Center.',
-    `In this briefing: ${n} ${n === 1 ? 'paper' : 'papers'}${range ? ` from the week of ${range}` : ''}.`,
-    'Each summary is taken from the published abstract.',
-  ]];
-  let lastTopic = null;
-  papers.forEach((p, i) => {
-    const s = [];
-    const topic = p.topicLabel || '';
-    if (topic && topic !== lastTopic) s.push(`${i === 0 ? 'We start with' : 'Turning to'} ${topic.toLowerCase()}.`);
-    lastTopic = topic;
-    s.push(`${ordinal(i, n)}: ${clean(p.t)}.`);
-    s.push(`Published in ${journal(p.j)}${p.d ? `, ${p.d}` : ''}.`);
-    if (p.who) s.push(p.f === 'guide' ? `Issued by ${clean(p.who)}.` : `Tracked experts on this paper: ${clean(p.who).replace(/\s*\(([^)]+)\)/g, ', $1 author')}.`);
-    if (p.s && p.ab !== false) splitSentences(p.s).forEach((x) => s.push(x));
-    else s.push('There is no abstract for this item, so we only give the title. The link is on the website.');
-    segs.push(s);
-  });
-  segs.push([
-    'That is the end of this briefing.',
-    'Links to PubMed and to the full papers are on the Cardiology Literature Review website.',
-    'Curated by Doctor Anat Berkovitch, Chaim Sheba Medical Center.',
-  ]);
-  return segs;
-}
-function ordinal(i, n) {
-  if (n === 1) return 'The paper';
-  const w = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth', 'Ninth', 'Tenth'];
-  return i === n - 1 ? 'And finally' : (w[i] || `Paper ${i + 1}`);
-}
-function clean(t) { return String(t || '').replace(/\s+/g, ' ').replace(/\.$/, '').trim(); }
-function splitSentences(t) {
-  return clean(t).split(/(?<=[.;])\s+(?=[A-Z0-9])/).map((x) => x.replace(/;$/, '.')).map((x) => (/[.!?]$/.test(x) ? x : x + '.'));
-}
-const JOURNALS = {
-  'J Am Coll Cardiol': 'the Journal of the American College of Cardiology', 'J Am Heart Assoc': 'the Journal of the American Heart Association',
-  'Eur Heart J': 'the European Heart Journal', 'JAMA Cardiol': 'JAMA Cardiology', 'Lancet': 'The Lancet', 'N Engl J Med': 'the New England Journal of Medicine',
-  'Circulation': 'Circulation', 'Eur J Heart Fail': 'the European Journal of Heart Failure', 'JACC Heart Fail': 'JACC Heart Failure',
-  'JACC Cardiovasc Interv': 'JACC Cardiovascular Interventions', 'JACC Cardiovasc Imaging': 'JACC Cardiovascular Imaging', 'JACC Adv': 'JACC Advances',
-  'JACC Clin Electrophysiol': 'JACC Clinical Electrophysiology', 'JACC Case Rep': 'JACC Case Reports', 'Heart Rhythm': 'Heart Rhythm',
-  'J Cardiovasc Electrophysiol': 'the Journal of Cardiovascular Electrophysiology', 'Eur J Prev Cardiol': 'the European Journal of Preventive Cardiology',
-  'Prog Cardiovasc Dis': 'Progress in Cardiovascular Diseases', 'Trends Cardiovasc Med': 'Trends in Cardiovascular Medicine',
-  'J Am Soc Echocardiogr': 'the Journal of the American Society of Echocardiography', 'Catheter Cardiovasc Interv': 'Catheterization and Cardiovascular Interventions',
-  'Clin Cardiol': 'Clinical Cardiology', 'Am J Cardiol': 'the American Journal of Cardiology', 'Int J Sports Med': 'the International Journal of Sports Medicine',
-  'Eur J Clin Invest': 'the European Journal of Clinical Investigation', 'J Nephrol': 'the Journal of Nephrology', 'Stroke': 'Stroke',
-};
-function journal(j) { return JOURNALS[j] || j; }
-
-const MONTHS = { Jan: 'January', Feb: 'February', Mar: 'March', Apr: 'April', May: 'May', Jun: 'June', Jul: 'July', Aug: 'August', Sep: 'September', Oct: 'October', Nov: 'November', Dec: 'December' };
-// Make abbreviations and symbols readable aloud.
-function speakable(t) {
-  return t
-    .replace(/\bvs\.?\b/g, 'versus').replace(/\bn\s*=\s*([\d,]+)/gi, '$1 patients')
-    .replace(/≥\s*/g, 'at least ').replace(/≤\s*/g, 'at most ').replace(/>\s*(?=\d)/g, 'more than ').replace(/<\s*(?=\d)/g, 'less than ')
-    .replace(/~\s*/g, 'about ').replace(/(\d)\s*–\s*(\d)/g, '$1 to $2').replace(/(\d)\/(\d)/g, '$1 over $2')
-    .replace(/\bHR\b/g, 'hazard ratio').replace(/\bOR\b/g, 'odds ratio').replace(/\bCI\b/g, 'confidence interval')
-    .replace(/\bWU\b/g, 'Wood units').replace(/(?<![\w-])AF(?![\w-])/g, 'atrial fibrillation').replace(/\bPCI\b/g, 'P C I')
-    .replace(/\bTAVR\b/g, 'TAVR').replace(/\bMACE\b/g, 'mace').replace(/β/g, 'beta ').replace(/\s*&\s*/g, ' and ').replace(/([A-Za-z])\/([A-Za-z])/g, '$1 or $2')
-    .replace(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, (m, d, mo) => `${MONTHS[mo]} ${d}`)
-    .replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{4})\b/g, (m, mo, y) => `${MONTHS[mo]} ${y}`).replace(/%/g, ' percent')
-    .replace(/\s+/g, ' ').trim();
-}
-
 // ---------- 16-bit PCM WAV ----------
 function encodeWav(chunks, rate) {
   const len = chunks.reduce((n, c) => n + c.length, 0);
