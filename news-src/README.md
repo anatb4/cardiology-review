@@ -13,6 +13,8 @@ Cloudflare Workers deploys it on every push to `main`: it runs `node news-src/bu
 | `data/issue.json` | The current issue `{no, range, from, to, papers[]}` |
 | `data/archive.json` | Earlier issues, newest first (same shape as `issue.json`) |
 | `data/experts.json` | Tracked experts by subfield `[{group, names[]}]` (footer) |
+| `data/journals.json` | Leading journals (incl. sub-journals) checked every week for editorials (PubMed `[ta]` abbreviations) |
+| `data/conferences.json` | Optional. ESC / AHA / ACC late-breaking trials: `[{id, name, dates, start, end, city, url, checked, trials:[{name, title, f, session, when, result, link}]}]` |
 | `data/site.json` | Title, curator, city/coordinates for the day-night palette, `baseUrl`, `formsubmit` code, form subjects, topic keys + colours |
 | `build.js` | Rebuilds `public/` (index, `/news/archive/`, one page per past issue at `/news/issue/<no>/`, one page per paper at `/news/p/pmid-<PMID>/`, `papers.json`, `search-index.json`, `sitemap.xml`, `llms.txt`) |
 | `sync.sh` | Same as `node news-src/build.js` |
@@ -42,6 +44,11 @@ Cloudflare Workers deploys it on every push to `main`: it runs `node news-src/bu
                                   //   cohort, xsec, diag, model, design, guideline, review, case, editorial, letter, correction
   "n": "175 patients",            // optional: sample size, ONLY as stated in the abstract
   "res": "NT-proBNP treatment effect −81% (−85% to −76%)",  // optional: ONE key result copied from the abstract's numbers; omit if none
+  "trial": "MAPLE-HCM",            // optional: the named trial/study exactly as in the title/abstract (same spelling every week,
+                                  //   e.g. "SCOT-HEART"); papers of the same study are linked across issues and on /news/trials/
+  "ed": [{"pm": "43072902", "t": "Editorial title", "by": "Sibbing D", "j": "JACC Cardiovasc Interv"}],
+                                  // optional: the journal's editorial(s) on this paper; a paper may be included ONLY because of this
+                                  //   (then omit "who")
   "rank": 4,                      // optional 1–5 → "Five to read this week"
   "ab": false,                    // optional: no abstract → shows "Title only"
   "pick": true, "mailed": false,  // optional: hand-added editor's pick not yet emailed
@@ -49,6 +56,7 @@ Cloudflare Workers deploys it on every push to `main`: it runs `node news-src/bu
 }
 ```
 
+Every paper needs `who` (tracked experts) or `ed` (journal editorial).
 Items with no PMID (e.g. a guideline on a society website): omit `pm`, add `"url"` and `"linkLabel"` (e.g. `"ESC guideline"`).
 Readers can tick papers and share them as a reading list: `/news/list/#pmid-1,pmid-2` (rendered from `papers.json`).
 "Papers that define the year" shows every paper of the current year with `rank` 1 or 2, or `year: true`.
@@ -73,6 +81,13 @@ Readers can tick papers and share them as a reading list: `/news/list/#pmid-1,pm
    (it validates every paper and stops on a missing field or unknown topic key).
 7. Commit only `news-src/data/*.json` and `news-src/episodes/*` to `main` with message `Issue N: <range>`. Cloudflare rebuilds and deploys.
 8. Check the live page shows the new issue number and the episode player.
+
+## Generated automatically (no data to maintain)
+
+- `/news/month/<YYYY-MM>/`: each month's "Five to read" from every issue + papers with a journal editorial.
+- `/news/trials/`: every `trial` value, with all its papers across issues.
+- `/news/feed.xml` and `/news/feed/<topic>.xml`: RSS, all topics and one per topic; `/news/feeds/` explains them.
+- `/news/conferences/`: only when `data/conferences.json` has entries.
 
 ## One-time settings (data/site.json)
 

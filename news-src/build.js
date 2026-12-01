@@ -15,6 +15,9 @@ const site = read('site.json');
 const issue = read('issue.json');
 const archive = read('archive.json');
 const experts = read('experts.json');
+const readOpt = (f, d) => (fs.existsSync(path.join(SRC, 'data', f)) ? read(f) : d);
+const CONFS = readOpt('conferences.json', []);
+const JOURNALS = readOpt('journals.json', []);
 const allIssues = [issue].concat(archive);
 const BASE = (site.baseUrl || '').replace(/\/$/, '');
 const ORDER = Object.keys(site.topics);
@@ -32,13 +35,15 @@ function validate(p, where) {
   if (!p.pm && !p.url) miss.push('pm or url');
   if (!site.topics[p.f]) miss.push('known topic key (got "' + p.f + '")');
   if (p.type && !(site.studyTypes || {})[p.type]) miss.push('known study type (got "' + p.type + '")');
+  (p.ed || []).forEach((e) => { if (!e.pm || !e.t) miss.push('ed[].pm and ed[].t'); });
+  if (!p.who && !(p.ed && p.ed.length)) miss.push('who (tracked experts) or ed (journal editorial)');
   if (miss.length) throw new Error(where + ': paper "' + (p.t || '?') + '" is missing ' + miss.join(', '));
 }
 issue.papers.forEach((p) => validate(p, 'issue.json'));
 archive.forEach((is) => is.papers.forEach((p) => validate(p, 'archive.json issue ' + is.no)));
 
 function whoLine(p) {
-  if (!p.who) return '';
+  if (!p.who) return p.ed && p.ed.length ? '<div class="who">Selected because the journal published an accompanying editorial</div>' : '';
   return `<div class="who">${p.f === 'guide' ? 'Issued by' : 'Tracked experts'}: <b>${esc(p.who)}</b></div>`;
 }
 function linkRow(p, pick) {
@@ -50,6 +55,24 @@ function linkRow(p, pick) {
   a.push(`<button type="button" data-copy="${href(p)}">Copy link<span class="sr"> to ${esc(plain(p.t, 60))}</span></button>`);
   if (pick) a.push(`<label class="pod-pick"><input type="checkbox" data-pod="${pid(p)}" data-f="${esc(p.f)}"> Select<span class="sr">: ${esc(plain(p.t, 60))}</span></label>`);
   return `<div class="links">${a.join('')}</div>`;
+}
+function edLine(p) {
+  if (!p.ed || !p.ed.length) return '';
+  return `<div class="edl"><span class="edb">Journal editorial</span> ${p.ed.map((e) =>
+    `<a href="https://pubmed.ncbi.nlm.nih.gov/${esc(e.pm)}/" rel="noopener">“${esc(plain(e.t, 90))}”</a>${e.by ? ` <span class="by">– ${esc(e.by)}</span>` : ''}`).join('; ')}</div>`;
+}
+// ---------- trials: the same named study across issues ----------
+const TRIALS = {};
+const tkey = (t) => String(t).toUpperCase().replace(/[^A-Z0-9]+/g, '');
+const tslug = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+[issue].concat(archive).forEach((is) => is.papers.forEach((p) => { if (p.trial) (TRIALS[tkey(p.trial)] = TRIALS[tkey(p.trial)] || { name: p.trial, list: [] }).list.push({ p, no: is.no }); }));
+function trialLine(p) {
+  if (!p.trial) return '';
+  const T = TRIALS[tkey(p.trial)];
+  const others = T.list.filter((x) => x.p !== p && pid(x.p) !== pid(p));
+  const link = `<a href="/news/trials/${tslug(T.name)}/">${esc(T.name)}</a>`;
+  if (!others.length) return `<div class="trl">Study: ${link}</div>`;
+  return `<div class="trl">Study: ${link} · also in this review: ${others.slice(0, 3).map((x) => `<a href="${href(x.p)}">${esc(plain(x.p.t, 70))}</a> <span class="by">(issue ${esc(x.no)})</span>`).join('; ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}</div>`;
 }
 const typeLabel = (p) => (p.type && (site.studyTypes || {})[p.type]) || '';
 function facts(p) {
@@ -73,16 +96,16 @@ const keyOf = (p) => p.doi || p.pm || p.url || p.t;
 const ill = (p) => illustration(p.f, keyOf(p), 'Illustration: ' + topic(p.f).label, MOTIF[keyOf(p)]);
 
 function card(p) {
-  return `<article class="card" data-id="${pid(p)}" data-f="${esc(p.f)}" data-t="${esc(p.type || '')}">
+  return `<article class="card" data-id="${pid(p)}" data-f="${esc(p.f)}" data-t="${esc(p.type || '')}"${p.ed && p.ed.length ? ' data-ed="1"' : ''}>
 ${ill(p)}
 <div class="body"><div class="rank" aria-hidden="true">${p.rank}</div>${tagLine(p)}
 <h3><a href="${href(p)}" style="color:inherit;text-decoration:none">${esc(p.t)}</a></h3>
-${srcLine(p)}${whoLine(p)}${facts(p)}${summary(p)}${linkRow(p, true)}</div></article>`;
+${srcLine(p)}${whoLine(p)}${edLine(p)}${facts(p)}${summary(p)}${trialLine(p)}${linkRow(p, true)}</div></article>`;
 }
 function item(p) {
-  return `<li class="item" data-id="${pid(p)}" data-f="${esc(p.f)}" data-t="${esc(p.type || '')}">${ill(p)}
+  return `<li class="item" data-id="${pid(p)}" data-f="${esc(p.f)}" data-t="${esc(p.type || '')}"${p.ed && p.ed.length ? ' data-ed="1"' : ''}>${ill(p)}
 <div class="body">${tagLine(p)}<h3><a href="${href(p)}" style="color:inherit;text-decoration:none">${esc(p.t)}</a></h3>
-${srcLine(p)}${whoLine(p)}${facts(p)}${summary(p)}${linkRow(p, true)}</div></li>`;
+${srcLine(p)}${whoLine(p)}${edLine(p)}${facts(p)}${summary(p)}${trialLine(p)}${linkRow(p, true)}</div></li>`;
 }
 const byTopic = (papers) => {
   const g = {};
@@ -103,6 +126,7 @@ ${BASE ? `<meta property="og:url" content="${esc(abs(o.path))}"><link rel="canon
 <meta name="twitter:card" content="summary"><meta name="twitter:title" content="${esc(o.title)}"><meta name="twitter:description" content="${esc(o.desc)}">
 <meta name="theme-color" content="#b4233c">
 <link rel="stylesheet" href="/news/assets/style.css">
+<link rel="alternate" type="application/rss+xml" title="${esc(site.title)}" href="/news/feed.xml">
 <script>window.SITE=${JSON.stringify({ lat: site.lat, lon: site.lon, city: site.city })}</script>
 </head><body><a class="skip" href="#main">Skip to content</a>`;
 }
@@ -112,14 +136,15 @@ function masthead(sub, is) {
 <a class="logo" href="/news/"><img src="/news/assets/sheba-leviev-logo.png" width="900" height="184" alt="${esc(site.org)}"></a>
 <${sub ? 'div class="serif" style="font-size:28px;margin:6px 0 2px"' : 'h1'}><a href="/news/" style="color:inherit;text-decoration:none">${esc(site.title)}</a></${sub ? 'div' : 'h1'}>
 <div class="meta"><span class="issue">Issue ${esc(is.no)}</span><span>${esc(is.range)}</span><span>${is.papers.length} items</span><span class="phase" id="phase"></span></div>
-<nav class="nav" aria-label="Site"><a href="/news/">Current issue</a><a href="/news/archive/">Archive</a></nav>
+<nav class="nav" aria-label="Site"><a href="/news/">Current issue</a><a href="/news/archive/">Archive</a><a href="/news/month/">Monthly</a><a href="/news/trials/">Studies</a>${CONFS.length ? '<a href="/news/conferences/">Conferences</a>' : ''}<a href="/news/feeds/">RSS &amp; email</a></nav>
 <div class="rule"></div></div></header>`;
 }
 function footer() {
   const ex = experts.map((g) => `<div><b>${esc(g.group)}:</b> ${esc(g.names.join(', '))}</div>`).join('');
   return `<footer><div class="wrap">
 <h2>Tracked experts</h2><div class="experts">${ex}</div>
-<p>Papers are found in PubMed by author and checked by affiliation and topic; namesakes are filtered out. Only clinical papers published in the issue week are included. Summaries are written only from the PubMed abstract.</p>
+<p>Papers are found in PubMed in two ways: by tracked expert (checked by affiliation and topic; namesakes are filtered out), and in leading journals when the journal published an editorial on the paper. Only clinical papers published in the issue week are included. Summaries are written only from the PubMed abstract.</p>
+${JOURNALS.length ? `<p class="src">Journals checked for editorials: ${esc(JOURNALS.join(', '))}.</p>` : ''}
 <p class="credit">Curated by ${esc(site.curator)}</p>
 </div></footer><script src="/news/assets/app.js" defer></script><script src="/news/assets/abstract.js" defer></script><script type="module" src="/news/assets/podcast.js"></script></body></html>`;
 }
@@ -137,6 +162,7 @@ function forms() {
 <div class="box"><h2>Get the weekly email</h2><p>One email every Sunday morning with the new issue. New subscribers are approved by the editor.</p>${off}
 <form method="POST" ${action ? `action="${action}"` : ''}>
 <label for="sub-email">Email address</label><input id="sub-email" type="email" name="email" required autocomplete="email" ${code ? '' : 'disabled'}>
+<fieldset class="sub-topics"><legend>Topics (leave all empty for the full review)</legend>${ORDER.map((k) => `<label style="--tc:${site.topics[k].color}"><input type="checkbox" name="topics" value="${esc(site.topics[k].label)}" ${code ? '' : 'disabled'}> ${esc(site.topics[k].label)}</label>`).join('')}</fieldset>
 <input type="hidden" name="_subject" value="${esc(site.subscribeSubject)}">${common}${next('subscribe')}
 <button class="btn" type="submit" ${code ? '' : 'disabled'}>Subscribe</button></form></div>
 <div class="box"><h2>Suggest a paper</h2><p>Know a paper the department should read? Send it to the editor.</p>
@@ -195,7 +221,8 @@ function indexPage(is, isCurrent) {
     ORDER.map((k) => `<button class="chip" type="button" data-f="${k}" aria-pressed="false" style="--tc:${site.topics[k].color}"><span class="dot" aria-hidden="true"></span>${esc(site.topics[k].label)}</button>`).join('');
   const present = Object.keys(site.studyTypes || {}).filter((k) => papers.some((p) => p.type === k));
   const tchips = `<button class="chip small" type="button" data-t="all" aria-pressed="true">All study types</button>` +
-    present.map((k) => `<button class="chip small" type="button" data-t="${k}" aria-pressed="false">${esc(site.studyTypes[k])}</button>`).join('');
+    present.map((k) => `<button class="chip small" type="button" data-t="${k}" aria-pressed="false">${esc(site.studyTypes[k])}</button>`).join('') +
+    (papers.some((p) => p.ed && p.ed.length) ? `<button class="chip small ed" type="button" data-t="ed" aria-pressed="false">With journal editorial</button>` : '');
   const sections = ORDER.map((k) => {
     const list = g[k] || [];
     const t = site.topics[k];
@@ -249,8 +276,79 @@ function paperPage(p, no) {
   const desc = plain(p.s || `${p.j}, ${p.d}.`, 200);
   return head({ title: `${p.t} – ${site.title}`, desc, path: href(p), type: 'article' }) + masthead(true, allIssues.find((x) => x.no === no) || issue) +
     `<main id="main" class="wrap"><article class="paper" data-id="${pid(p)}">${ill(p)}
-${tagLine(p)}<h1>${esc(p.t)}</h1>${srcLine(p)}${whoLine(p)}${facts(p)}${summary(p)}${linkRow(p)}
+${tagLine(p)}<h1>${esc(p.t)}</h1>${srcLine(p)}${whoLine(p)}${edLine(p)}${facts(p)}${summary(p)}${trialLine(p)}${linkRow(p)}
 <p class="src" style="margin-top:22px">From <a href="${no === issue.no ? '/news/' : `/news/issue/${esc(no)}/`}">issue ${esc(no)}</a> of ${esc(site.title)}.</p></article></main>` + footer();
+}
+
+// ---------- simple page wrapper ----------
+const page = (title, desc, pth, body) => head({ title: `${title} – ${site.title}`, desc, path: pth }) + masthead(true) + `<main id="main" class="wrap">${body}</main>` + footer();
+const row = (p, no, extra) => `<li><a class="t" href="${href(p)}">${esc(p.t)}</a><div class="src">${esc(p.j)} · ${esc(p.d)} · Issue ${esc(no)} · ${esc(topic(p.f).label)}${typeLabel(p) ? ' · ' + esc(typeLabel(p)) : ''}${p.ed && p.ed.length ? ' · journal editorial' : ''}${extra || ''}</div>${p.res ? `<div class="res" style="margin-top:6px"><span>Key result</span> ${esc(p.res)}</div>` : ''}</li>`;
+const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthName = (ym) => `${MON[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
+
+// ---------- monthly review: each month's ranked papers and papers with a journal editorial ----------
+const MONTHS = {};
+allIssues.forEach((is) => { const ym = (is.to || is.from || '').slice(0, 7); if (ym) (MONTHS[ym] = MONTHS[ym] || []).push(is); });
+const todayYM = new Date().toISOString().slice(0, 7);
+function monthPage(ym) {
+  const iss = MONTHS[ym].slice().sort((a, b) => a.no - b.no);
+  const top = [], ed = [];
+  iss.forEach((is) => is.papers.forEach((p) => { if (p.rank) top.push({ p, no: is.no }); else if (p.ed && p.ed.length) ed.push({ p, no: is.no }); }));
+  top.sort((a, b) => a.p.rank - b.p.rank || a.no - b.no);
+  const byT = {}; ed.forEach((x) => (byT[x.p.f] = byT[x.p.f] || []).push(x));
+  const body = `<section class="paper" style="max-width:960px"><div class="sec-h"><h1 class="serif" style="font-size:30px;margin:0">${monthName(ym)}</h1><span class="note">${iss.length} issue${iss.length === 1 ? '' : 's'}${ym === todayYM ? ' · month in progress' : ''}</span></div>
+<p class="src">Issues: ${iss.map((is) => `<a href="${is === issue ? '/news/' : `/news/issue/${is.no}/`}">${esc(is.no)} (${esc(is.range)})</a>`).join(' · ')}</p>
+<h2>Top papers of the month</h2><p class="src">The "Five to read" of each issue this month.</p><ul class="year">${top.map((x) => row(x.p, x.no, ` · #${x.p.rank} in issue`)).join('') || '<li class="empty">None yet.</li>'}</ul>
+${ed.length ? `<h2>Also flagged by the journals</h2><p class="src">Papers with an accompanying journal editorial.</p>${ORDER.filter((k) => byT[k]).map((k) => `<h3 style="color:${site.topics[k].color}">${esc(site.topics[k].label)}</h3><ul class="year">${byT[k].map((x) => row(x.p, x.no)).join('')}</ul>`).join('')}` : ''}</section>`;
+  return page(`Monthly review, ${monthName(ym)}`, `The most important papers of ${monthName(ym)} in the ${site.title}.`, `/news/month/${ym}/`, body);
+}
+function monthsIndex() {
+  const ks = Object.keys(MONTHS).sort().reverse();
+  return page('Monthly review', 'Monthly summaries of the most important papers.', '/news/month/', `<section class="paper" style="max-width:900px"><div class="sec-h"><h1 class="serif" style="font-size:30px;margin:0">Monthly review</h1></div>
+<p class="src">Each month collects the "Five to read" of every weekly issue, plus the papers the journals flagged with an editorial.</p><ul class="year">${ks.map((ym) => `<li><a class="t" href="/news/month/${ym}/">${monthName(ym)}</a><div class="src">${MONTHS[ym].length} issue${MONTHS[ym].length === 1 ? '' : 's'}${ym === todayYM ? ' · in progress' : ''}</div></li>`).join('')}</ul></section>`);
+}
+
+// ---------- studies (trials / named cohorts) across issues ----------
+function trialPage(T) {
+  const l = T.list.slice().sort((a, b) => (b.p.iso || '').localeCompare(a.p.iso || ''));
+  return page(T.name, `All papers from ${T.name} in the ${site.title}.`, `/news/trials/${tslug(T.name)}/`, `<section class="paper" style="max-width:900px"><div class="sec-h"><h1 class="serif" style="font-size:30px;margin:0">${esc(T.name)}</h1><span class="note">${l.length} paper${l.length === 1 ? '' : 's'} in this review</span></div><ul class="year">${l.map((x) => row(x.p, x.no)).join('')}</ul><p><a href="/news/trials/">All studies →</a></p></section>`);
+}
+function trialsIndex() {
+  const ts = Object.values(TRIALS).sort((a, b) => b.list.length - a.list.length || a.name.localeCompare(b.name));
+  return page('Studies', 'Named trials and studies followed across issues.', '/news/trials/', `<section class="paper" style="max-width:900px"><div class="sec-h"><h1 class="serif" style="font-size:30px;margin:0">Studies followed across issues</h1></div>
+<p class="src">Every named trial or study in the review, with all of its papers. New analyses of the same study are linked automatically.</p>
+${ts.length ? `<ul class="year">${ts.map((T) => `<li><a class="t" href="/news/trials/${tslug(T.name)}/">${esc(T.name)}</a><div class="src">${T.list.length} paper${T.list.length === 1 ? '' : 's'} · latest: ${esc(T.list.map((x) => x.p.d + ' (issue ' + x.no + ')').slice(-1)[0])}</div></li>`).join('')}</ul>` : '<p class="empty">Builds up as issues are published.</p>'}</section>`);
+}
+
+// ---------- conferences: late-breaking trials ----------
+function confPage(c) {
+  const g = {}; (c.trials || []).forEach((t) => (g[t.session || 'Late-breaking trials'] = g[t.session || 'Late-breaking trials'] || []).push(t));
+  return page(c.name, `Late-breaking trials at ${c.name}.`, `/news/conferences/${c.id}/`, `<section class="paper" style="max-width:900px"><div class="sec-h"><h1 class="serif" style="font-size:30px;margin:0">${esc(c.name)}</h1><span class="note">${esc(c.dates || '')}${c.city ? ' · ' + esc(c.city) : ''}</span></div>
+<p class="src">Late-breaking trials as listed by the society${c.url ? `: <a href="${esc(c.url)}" rel="noopener">official programme</a>` : ''}${c.checked ? ` (checked ${esc(c.checked)})` : ''}. The list can change; results are added after presentation when published.</p>
+${Object.keys(g).map((k) => `<h2>${esc(k)}</h2><ul class="year">${g[k].map((t) => `<li><span class="t">${esc(t.name)}</span>${t.f ? ` <span class="tag" style="--tc:${topic(t.f).color}">${esc(topic(t.f).label)}</span>` : ''}<div class="src">${esc([t.title, t.when].filter(Boolean).join(' · '))}</div>${t.result ? `<div class="res" style="margin-top:6px"><span>Result</span> ${esc(t.result)}${t.link ? ` <a href="${esc(t.link)}" rel="noopener">source</a>` : ''}</div>` : ''}</li>`).join('')}</ul>`).join('') || '<p class="empty">The late-breaking list has not been published yet.</p>'}
+<p><a href="/news/conferences/">All conferences →</a></p></section>`);
+}
+function confIndex() {
+  const cs = CONFS.slice().sort((a, b) => (b.start || '').localeCompare(a.start || ''));
+  return page('Conferences', 'Late-breaking trials at ESC, AHA and ACC.', '/news/conferences/', `<section class="paper" style="max-width:900px"><div class="sec-h"><h1 class="serif" style="font-size:30px;margin:0">Conferences</h1></div>
+<p class="src">Before ESC Congress, AHA Scientific Sessions and ACC.Scientific Session: the late-breaking trials that will be presented.</p><ul class="year">${cs.map((c) => `<li><a class="t" href="/news/conferences/${esc(c.id)}/">${esc(c.name)}</a><div class="src">${esc(c.dates || '')} · ${(c.trials || []).length} trials</div></li>`).join('')}</ul></section>`);
+}
+
+// ---------- RSS feeds ----------
+const rssDate = (iso) => { const d = new Date((iso || '').length === 7 ? iso + '-01' : iso); return isNaN(d) ? new Date().toUTCString() : d.toUTCString(); };
+function rss(title, items, self) {
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
+<title>${esc(title)}</title><link>${esc(abs('/news/'))}</link><description>${esc(site.tagline)}</description><language>en</language>
+<atom:link href="${esc(abs(self))}" rel="self" type="application/rss+xml"/>
+${items.slice(0, 120).map(({ p, no }) => `<item><title>${esc(p.t)}</title><link>${esc(abs(href(p)))}</link><guid isPermaLink="false">${esc(pid(p))}-${esc(no)}</guid><pubDate>${rssDate(p.iso)}</pubDate><category>${esc(topic(p.f).label)}</category><description>${esc([p.j + ', ' + p.d, typeLabel(p), p.n ? 'n = ' + p.n : '', p.res ? 'Key result: ' + p.res : '', p.ed && p.ed.length ? 'With journal editorial' : '', p.s || 'Title only.'].filter(Boolean).join(' · '))}</description></item>`).join('\n')}
+</channel></rss>\n`;
+}
+function feedsPage() {
+  return page('RSS & email by topic', 'Follow only the topics you want.', '/news/feeds/', `<section class="paper" style="max-width:900px"><div class="sec-h"><h1 class="serif" style="font-size:30px;margin:0">Follow by topic</h1></div>
+<p>Add a feed to any RSS reader (Feedly, Inoreader, Outlook, Apple News…) to get only the topics you choose. Each feed updates every Sunday with the new issue.</p>
+<ul class="year"><li><a class="t" href="/news/feed.xml">All topics</a><div class="src">${esc(abs('/news/feed.xml'))}</div></li>
+${ORDER.map((k) => `<li><a class="t" href="/news/feed/${k}.xml" style="color:${site.topics[k].color}">${esc(site.topics[k].label)}</a><div class="src">${esc(abs(`/news/feed/${k}.xml`))}</div></li>`).join('')}</ul>
+<h2>Email by topic</h2><p>Subscribe on the <a href="/news/#h-forms">home page</a> and tick the topics you want; you will get an email with only those topics. Leave all topics empty to get the full review. New subscribers are approved by the editor.</p></section>`);
 }
 
 // ---------- write ----------
@@ -271,6 +369,15 @@ fs.copyFileSync(path.join(SRC, 'assets', 'sheba-leviev-logo.png'), path.join(NEW
 w('news/index.html', indexPage(issue, true));
 w('news/archive/index.html', archivePage());
 w('news/list/index.html', listPage());
+w('news/month/index.html', monthsIndex());
+Object.keys(MONTHS).forEach((ym) => w(`news/month/${ym}/index.html`, monthPage(ym)));
+w('news/trials/index.html', trialsIndex());
+Object.values(TRIALS).forEach((T) => w(`news/trials/${tslug(T.name)}/index.html`, trialPage(T)));
+if (CONFS.length) { w('news/conferences/index.html', confIndex()); CONFS.forEach((c) => w(`news/conferences/${c.id}/index.html`, confPage(c))); }
+w('news/feeds/index.html', feedsPage());
+const feedItems = []; allIssues.forEach((is) => is.papers.forEach((p) => feedItems.push({ p, no: is.no })));
+w('news/feed.xml', rss(site.title, feedItems, '/news/feed.xml'));
+ORDER.forEach((k) => w(`news/feed/${k}.xml`, rss(`${site.title} – ${site.topics[k].label}`, feedItems.filter((x) => x.p.f === k), `/news/feed/${k}.xml`)));
 archive.forEach((is) => w(`news/issue/${is.no}/index.html`, indexPage(is, false)));
 const flat = [];
 allIssues.forEach((is) => is.papers.forEach((p) => flat.push(Object.assign({ id: pid(p), issue: is.no, link: href(p), topicLabel: topic(p.f).label, typeLabel: typeLabel(p) }, p))));
@@ -280,7 +387,7 @@ flat.forEach((p) => { if (seen.has(p.id)) return; seen.add(p.id); w('news' + p.l
 w('news/papers.json', JSON.stringify({ site: site.title, current: issue.no, papers: flat }, null, 1));
 w('news/search-index.json', JSON.stringify(flat.map((p) => ({ id: p.id, x: [p.t, p.j, p.who, p.s, p.res, p.n, typeLabel(p), topic(p.f).label, p.pm, p.doi].join(' ').toLowerCase() }))));
 
-const urls = ['/news/', '/news/archive/'].concat(archive.map((a) => `/news/issue/${a.no}/`)).concat([...seen].map((id) => '/news/p/' + id + '/'));
+const urls = ['/news/', '/news/archive/', '/news/month/', '/news/trials/', '/news/feeds/'].concat(Object.keys(MONTHS).map((m) => `/news/month/${m}/`)).concat(Object.values(TRIALS).map((T) => `/news/trials/${tslug(T.name)}/`)).concat(CONFS.map((c) => `/news/conferences/${c.id}/`)).concat(archive.map((a) => `/news/issue/${a.no}/`)).concat([...seen].map((id) => '/news/p/' + id + '/'));
 if (BASE) {
   w('news/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${esc(abs(u))}</loc></url>`).join('\n')}\n</urlset>\n`);
   w('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${abs('/news/sitemap.xml')}\n`);

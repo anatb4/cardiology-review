@@ -73,7 +73,7 @@
     items.forEach(function (it) {
       var okF = active === 'all' || it.getAttribute('data-f') === active;
       var okQ = !hits || hits.has(it.getAttribute('data-id'));
-      var okT = activeT === 'all' || it.getAttribute('data-t') === activeT;
+      var okT = activeT === 'all' || (activeT === 'ed' ? it.getAttribute('data-ed') === '1' : it.getAttribute('data-t') === activeT);
       it.hidden = !(okF && okQ && okT);
       if (!it.hidden && !it.closest('.archive')) shown++;
     });
