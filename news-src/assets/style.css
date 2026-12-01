@@ -203,3 +203,8 @@ a.btn[aria-disabled="true"] { opacity: .5; pointer-events: none; }
 .sub-topics { border: 0; padding: 0; margin: 10px 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .sub-topics legend { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
 .box .sub-topics label { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; margin: 0; }
+details.noted { margin: 4px 16px 16px; border-top: 1px dashed var(--line); }
+details.noted > summary { cursor: pointer; padding: 10px 0; font-size: 14px; font-weight: 600; color: var(--muted); }
+details.noted > summary .n { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--soft); color: var(--ink); font-size: 12px; text-align: center; }
+details.noted > summary .note { font-weight: 400; font-size: 12px; }
+details.noted .items { margin: 0; }

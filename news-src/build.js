@@ -36,14 +36,15 @@ function validate(p, where) {
   if (!site.topics[p.f]) miss.push('known topic key (got "' + p.f + '")');
   if (p.type && !(site.studyTypes || {})[p.type]) miss.push('known study type (got "' + p.type + '")');
   (p.ed || []).forEach((e) => { if (!e.pm || !e.t) miss.push('ed[].pm and ed[].t'); });
-  if (!p.who && !(p.ed && p.ed.length)) miss.push('who (tracked experts) or ed (journal editorial)');
+  if (!p.who && !(p.ed && p.ed.length) && !p.net) miss.push('who (tracked experts), ed (journal editorial) or net:true');
+  if (p.tier && !['main', 'noted'].includes(p.tier)) miss.push('tier "main" or "noted"');
   if (miss.length) throw new Error(where + ': paper "' + (p.t || '?') + '" is missing ' + miss.join(', '));
 }
 issue.papers.forEach((p) => validate(p, 'issue.json'));
 archive.forEach((is) => is.papers.forEach((p) => validate(p, 'archive.json issue ' + is.no)));
 
 function whoLine(p) {
-  if (!p.who) return p.ed && p.ed.length ? '<div class="who">Selected because the journal published an accompanying editorial</div>' : '';
+  if (!p.who) return p.ed && p.ed.length ? '<div class="who">Selected because the journal published an accompanying editorial</div>' : p.net ? '<div class="who">Selected as a randomized trial or meta-analysis in a leading journal</div>' : '';
   return `<div class="who">${p.f === 'guide' ? 'Issued by' : 'Tracked experts'}: <b>${esc(p.who)}</b></div>`;
 }
 function linkRow(p, pick) {
@@ -59,7 +60,7 @@ function linkRow(p, pick) {
 function edLine(p) {
   if (!p.ed || !p.ed.length) return '';
   return `<div class="edl"><span class="edb">Journal editorial</span> ${p.ed.map((e) =>
-    `<a href="https://pubmed.ncbi.nlm.nih.gov/${esc(e.pm)}/" rel="noopener">“${esc(plain(e.t, 90))}”</a>${e.by ? ` <span class="by">– ${esc(e.by)}</span>` : ''}`).join('; ')}</div>`;
+    `<a href="https://pubmed.ncbi.nlm.nih.gov/${esc(e.pm)}/" rel="noopener">“${esc(plain(e.t, 90))}”</a>${e.by ? ` <span class="by">– ${esc(e.by)}${e.d ? ', ' + esc(e.d) : ''}</span>` : ''}`).join('; ')}</div>`;
 }
 // ---------- trials: the same named study across issues ----------
 const TRIALS = {};
@@ -74,6 +75,7 @@ function trialLine(p) {
   if (!others.length) return `<div class="trl">Study: ${link}</div>`;
   return `<div class="trl">Study: ${link} · also in this review: ${others.slice(0, 3).map((x) => `<a href="${href(x.p)}">${esc(plain(x.p.t, 70))}</a> <span class="by">(issue ${esc(x.no)})</span>`).join('; ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}</div>`;
 }
+const { score, isNoted, compare } = require('./lib/score');
 const typeLabel = (p) => (p.type && (site.studyTypes || {})[p.type]) || '';
 function facts(p) {
   const bits = [];
@@ -90,7 +92,7 @@ function summary(p) {
 const tagLine = (p) => `<span class="tag" style="--tc:${topic(p.f).color}">${esc(topic(p.f).label)}</span>`;
 const srcLine = (p) => `<div class="src">${esc(p.j)} · <time datetime="${esc(p.iso)}">${esc(p.d)}</time>${p.pick ? ' · Editor’s pick' : ''}</div>`;
 const MOTIF = {};
-const byOrder = (is) => { const r = is.papers.filter((p) => p.rank).sort((a, b) => a.rank - b.rank).slice(0, 5); return r.concat(is.papers.filter((p) => !r.includes(p)).sort((a, b) => (a.f === b.f ? (b.iso || '').localeCompare(a.iso || '') : 0))); };
+const byOrder = (is) => { const r = is.papers.filter((p) => p.rank).sort((a, b) => a.rank - b.rank).slice(0, 5); return r.concat(is.papers.filter((p) => !r.includes(p)).sort((a, b) => (a.f === b.f ? (isNoted(a) - isNoted(b)) || compare(a, b) : 0))); };
 [issue].concat(archive).forEach((is) => Object.assign(MOTIF, assignMotifs(byOrder(is)), MOTIF));
 const keyOf = (p) => p.doi || p.pm || p.url || p.t;
 const ill = (p) => illustration(p.f, keyOf(p), 'Illustration: ' + topic(p.f).label, MOTIF[keyOf(p)]);
@@ -110,7 +112,7 @@ ${srcLine(p)}${whoLine(p)}${edLine(p)}${facts(p)}${summary(p)}${trialLine(p)}${l
 const byTopic = (papers) => {
   const g = {};
   papers.forEach((p) => (g[p.f] = g[p.f] || []).push(p));
-  Object.values(g).forEach((a) => a.sort((x, y) => (y.iso || '').localeCompare(x.iso || '')));
+  Object.values(g).forEach((a) => a.sort(compare));
   return g;
 };
 
@@ -165,7 +167,7 @@ function forms() {
 <fieldset class="sub-topics"><legend>Topics (leave all empty for the full review)</legend>${ORDER.map((k) => `<label style="--tc:${site.topics[k].color}"><input type="checkbox" name="topics" value="${esc(site.topics[k].label)}" ${code ? '' : 'disabled'}> ${esc(site.topics[k].label)}</label>`).join('')}</fieldset>
 <input type="hidden" name="_subject" value="${esc(site.subscribeSubject)}">${common}${next('subscribe')}
 <button class="btn" type="submit" ${code ? '' : 'disabled'}>Subscribe</button></form></div>
-<div class="box"><h2>Suggest a paper</h2><p>Know a paper the department should read? Send it to the editor.</p>
+<div class="box"><h2>Suggest a paper</h2><p>Know a paper the department should read, or think we missed an important one this week? Send it to the editor.</p>
 <button class="btn ghost" type="button" data-open="suggest" aria-expanded="false" aria-controls="suggest">Suggest a paper</button>
 <form id="suggest" method="POST" ${action ? `action="${action}"` : ''} hidden>${off}
 <label for="sg-link">PubMed / DOI link or title</label><input id="sg-link" type="text" name="paper" required ${code ? '' : 'disabled'}>
@@ -227,7 +229,9 @@ function indexPage(is, isCurrent) {
     const list = g[k] || [];
     const t = site.topics[k];
     return `<details class="topic" style="--tc:${t.color}" ${list.length ? 'open' : ''}><summary><span>${esc(t.label)}<span class="n">${list.length}</span></span></summary>
-${list.length ? `<ul class="items">${list.map(item).join('')}</ul>` : '<p class="empty" style="padding:0 16px 16px">No papers this week.</p>'}</details>`;
+${(() => { const main = list.filter((p) => !isNoted(p)), noted = list.filter(isNoted);
+  return (main.length ? `<ul class="items">${main.map(item).join('')}</ul>` : list.length ? '' : '<p class="empty" style="padding:0 16px 16px">No papers this week.</p>') +
+    (noted.length ? `<details class="noted"><summary>Also noted <span class="n">${noted.length}</span> <span class="note">letters, replies, editorials, case reports, corrections, title-only items</span></summary><ul class="items">${noted.map(item).join('')}</ul></details>` : ''); })()}</details>`;
   }).join('');
 
   const year = (is.from || '').slice(0, 4);
