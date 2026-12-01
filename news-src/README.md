@@ -49,6 +49,8 @@ Cloudflare Workers deploys it on every push to `main`: it runs `node news-src/bu
   "ed": [{"pm": "43072902", "t": "Editorial title", "by": "Sibbing D", "j": "JACC Cardiovasc Interv"}],
                                   // optional: the journal's editorial(s) on this paper; a paper may be included ONLY because of this
                                   //   (then omit "who")
+  "hard": true,                    // optional: the main result is a randomized comparison (trial or meta-analysis of trials) on
+                                  //   clinical events (death, MI, stroke, HF hospitalization...), not a biomarker/imaging/PD endpoint
   "net": true,                     // optional: included by the safety net (RCT / meta-analysis in a leading journal), no expert/editorial
   "tier": "main",                 // optional: "main" or "noted". Default: letters, replies, corrections, case reports, editorials
                                   //   and title-only items go to the collapsed "Also noted" list; set "noted" e.g. for a review
@@ -61,7 +63,7 @@ Cloudflare Workers deploys it on every push to `main`: it runs `node news-src/bu
 ```
 
 Every paper needs `who` (tracked experts), `ed` (journal editorial) or `net: true`.
-Order inside each topic and the suggested "Five to read" come from `lib/score.js` (study type, journal editorial, leading journal, sample size, expert as first/last author): run `node news-src/rank.js --apply` to set rank 1–5.
+Order inside each topic and the suggested "Five to read" come from `lib/score.js` (study type, `hard` clinical-outcome result +2, leading journal, sample size, journal editorial +1, expert as first/last author): run `node news-src/rank.js --apply` to set rank 1–5.
 Items with no PMID (e.g. a guideline on a society website): omit `pm`, add `"url"` and `"linkLabel"` (e.g. `"ESC guideline"`).
 Readers can tick papers and share them as a reading list: `/news/list/#pmid-1,pmid-2` (rendered from `papers.json`).
 "Papers that define the year" shows every paper of the current year with `rank` 1 or 2, or `year: true`.
